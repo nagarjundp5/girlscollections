@@ -156,7 +156,7 @@ export const ProductGrid: React.FC<ProductGridProps> = ({
       >
         {products.map((product, idx) => (
           <ProductCard
-            key={product.id || `${product.slug}-${idx}`}
+            key={product.id}
             product={product}
             index={idx}
             priority={idx < 4}
@@ -170,7 +170,8 @@ export const ProductGrid: React.FC<ProductGridProps> = ({
           <button
             type="button"
             onClick={onLoadMore}
-            className="px-8 py-3 bg-[#1C1417] text-white hover:bg-black text-[12px] font-sans font-medium uppercase tracking-[0.12em] transition-colors cursor-pointer inline-flex items-center gap-2"
+            disabled={isLoading}
+            className="px-8 py-3 bg-[#1C1417] text-white hover:bg-black text-[12px] font-sans font-medium uppercase tracking-[0.12em] transition-colors cursor-pointer inline-flex items-center gap-2 disabled:opacity-60 disabled:cursor-not-allowed min-h-[44px]"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin' : ''}`} />
             <span>{isLoading ? 'Loading...' : 'Load More Products'}</span>

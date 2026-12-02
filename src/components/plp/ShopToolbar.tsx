@@ -71,8 +71,9 @@ export const ShopToolbar: React.FC<ShopToolbarProps> = ({
           <button
             type="button"
             onClick={() => setMobileColumns(1)}
-            className={`p-1.5 transition-colors cursor-pointer ${
-              mobileColumns === 1 ? 'text-[#1C1417]' : 'text-neutral-400 hover:text-neutral-700'
+            aria-pressed={mobileColumns === 1}
+            className={`p-1.5 rounded-md transition-colors cursor-pointer ${
+              mobileColumns === 1 ? 'bg-[#FAF6EE] text-[#1C1417] ring-1 ring-[#1C1417]/20' : 'text-neutral-400 hover:text-neutral-700'
             }`}
             aria-label="1 column view"
             title="Single Column"
@@ -82,8 +83,9 @@ export const ShopToolbar: React.FC<ShopToolbarProps> = ({
           <button
             type="button"
             onClick={() => setMobileColumns(2)}
-            className={`p-1.5 transition-colors cursor-pointer ${
-              mobileColumns === 2 ? 'text-[#1C1417]' : 'text-neutral-400 hover:text-neutral-700'
+            aria-pressed={mobileColumns === 2}
+            className={`p-1.5 rounded-md transition-colors cursor-pointer ${
+              mobileColumns === 2 ? 'bg-[#FAF6EE] text-[#1C1417] ring-1 ring-[#1C1417]/20' : 'text-neutral-400 hover:text-neutral-700'
             }`}
             aria-label="2 column view"
             title="Two Columns"

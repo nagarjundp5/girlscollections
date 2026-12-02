@@ -55,21 +55,50 @@ export const PLPPageContent: React.FC<PLPPageContentProps> = ({
   const searchParams = useSearchParams();
   const [isPending, startTransition] = useTransition();
 
-  // Grid view column toggles
+  // Grid view column toggles (persisted in localStorage after mount to prevent hydration mismatch)
   const [mobileColumns, setMobileColumns] = useState<1 | 2>(2);
   const [desktopColumns, setDesktopColumns] = useState<3 | 4>(4);
+
+  useEffect(() => {
+    try {
+      const savedMob = localStorage.getItem('tgc_plp_mobile_cols');
+      if (savedMob === '1' || savedMob === '2') setMobileColumns(Number(savedMob) as 1 | 2);
+      const savedDesk = localStorage.getItem('tgc_plp_desktop_cols');
+      if (savedDesk === '3' || savedDesk === '4') setDesktopColumns(Number(savedDesk) as 3 | 4);
+    } catch {}
+  }, []);
+
+  const handleSetMobileColumns = useCallback((cols: 1 | 2) => {
+    setMobileColumns(cols);
+    try {
+      localStorage.setItem('tgc_plp_mobile_cols', String(cols));
+    } catch {}
+  }, []);
+
+  const handleSetDesktopColumns = useCallback((cols: 3 | 4) => {
+    setDesktopColumns(cols);
+    try {
+      localStorage.setItem('tgc_plp_desktop_cols', String(cols));
+    } catch {}
+  }, []);
 
   // Modal / Drawer open states
   const [filterDrawerOpen, setFilterDrawerOpen] = useState(false);
   const [sortModalOpen, setSortModalOpen] = useState(false);
 
-  // Products and cursor-based pagination state
+  // Products and page-based pagination state
   const [products, setProducts] = useState<Product[]>(
     initialProducts || allProducts || initialData?.products || []
   );
-  const [nextCursor, setNextCursor] = useState<string | null>(initialNextCursor || null);
-  const [hasMore, setHasMore] = useState<boolean>(initialHasMore ?? false);
+  const [page, setPage] = useState<number>(initialData?.page || 1);
+  const [totalCount, setTotalCount] = useState<number>(
+    initialData?.total ?? (initialProducts || allProducts || initialData?.products || []).length
+  );
+  const [hasMore, setHasMore] = useState<boolean>(initialHasMore ?? initialData?.hasMore ?? false);
   const [isLoadingMore, setIsLoadingMore] = useState(false);
+
+  const loadMoreAbortRef = useRef<AbortController | null>(null);
+  const loadMoreReqIdRef = useRef(0);
 
   const priceBounds = useMemo(
     () => initialData?.priceBounds || { min: 500, max: 35000 },
@@ -78,16 +107,25 @@ export const PLPPageContent: React.FC<PLPPageContentProps> = ({
 
   // Sync state on server re-render (e.g. filter or sort navigation)
   useEffect(() => {
+    if (loadMoreAbortRef.current) {
+      loadMoreAbortRef.current.abort();
+      loadMoreAbortRef.current = null;
+    }
+    loadMoreReqIdRef.current += 1;
+    setIsLoadingMore(false);
+
     if (initialData?.products) {
       setProducts(initialData.products);
-      setNextCursor(initialNextCursor || null);
+      setPage(initialData.page || 1);
+      setTotalCount(initialData.total ?? initialData.products.length);
       setHasMore(initialData.hasMore ?? false);
     } else if (initialProducts) {
       setProducts(initialProducts);
-      setNextCursor(initialNextCursor || null);
+      setPage(1);
+      setTotalCount(initialProducts.length);
       setHasMore(initialHasMore ?? false);
     }
-  }, [initialData, initialProducts, initialNextCursor, initialHasMore]);
+  }, [initialData, initialProducts, initialHasMore]);
 
   // Parse filters from URL
   const currentFilters: DraftFilters = useMemo(() => {
@@ -153,28 +191,7 @@ export const PLPPageContent: React.FC<PLPPageContentProps> = ({
     return '';
   }, [currentFilters.categories, initialCategory]);
 
-  const totalCount = products.length;
   const computedFacets = initialData?.facets || {};
-
-  // Restore scroll position
-  useEffect(() => {
-    const savedScroll = sessionStorage.getItem('tgc_plp_scroll');
-    if (savedScroll) {
-      setTimeout(() => {
-        window.scrollTo({ top: Number(savedScroll), behavior: 'smooth' });
-        sessionStorage.removeItem('tgc_plp_scroll');
-      }, 150);
-    }
-  }, []);
-
-  // Save scroll before navigating to PDP
-  useEffect(() => {
-    const handleSaveScroll = () => {
-      sessionStorage.setItem('tgc_plp_scroll', String(window.scrollY));
-    };
-    window.addEventListener('beforeunload', handleSaveScroll);
-    return () => window.removeEventListener('beforeunload', handleSaveScroll);
-  }, []);
 
   // Apply filters by writing to URL once (SQL filters server-side)
   const handleApplyFilters = (newFilters: DraftFilters) => {
@@ -237,40 +254,61 @@ export const PLPPageContent: React.FC<PLPPageContentProps> = ({
     });
   };
 
-  // Load more trigger: fetches the next 12 products from /api/products using keyset cursor
-  const handleLoadMore = async () => {
-    if (isLoadingMore || !hasMore || !nextCursor) return;
+  // Load more trigger: fetches the next 24 products with the SAME active filters & sort
+  const handleLoadMore = useCallback(async () => {
+    if (isLoadingMore || !hasMore) return;
+
+    if (loadMoreAbortRef.current) {
+      loadMoreAbortRef.current.abort();
+    }
+    const controller = new AbortController();
+    loadMoreAbortRef.current = controller;
+    const reqId = ++loadMoreReqIdRef.current;
+
     setIsLoadingMore(true);
     try {
-      const params = new URLSearchParams();
-      params.set('cursor', nextCursor);
-      params.set('limit', '12');
-
-      const catParam = initialCategory || currentFilters.categories[0] || searchParams.get('category') || '';
-      if (catParam) params.set('category', catParam);
-
-      const targetParam = initialTarget || currentFilters.target[0] || searchParams.get('target') || '';
-      if (targetParam) params.set('target', targetParam);
-
-      if (currentSort && currentSort !== 'featured') {
-        params.set('sort', currentSort);
+      const nextPage = page + 1;
+      const params = new URLSearchParams(searchParams.toString());
+      params.set('page', String(nextPage));
+      params.set('limit', '24');
+      if (initialCategory && !params.has('category') && !params.has('categories')) {
+        params.set('category', initialCategory);
+      }
+      if (initialTarget && !params.has('target')) {
+        params.set('target', initialTarget);
+      }
+      if (initialQuery && !params.has('q')) {
+        params.set('q', initialQuery);
       }
 
-      const res = await fetch(`/api/products?${params.toString()}`);
-      if (res.ok) {
-        const data = await res.json();
-        if (Array.isArray(data.products)) {
-          setProducts((prev) => [...prev, ...data.products]);
-          setNextCursor(data.nextCursor || null);
-          setHasMore(Boolean(data.hasMore));
-        }
+      const res = await fetch(`/api/products/plp?${params.toString()}`, {
+        signal: controller.signal,
+      });
+      if (!res.ok || reqId !== loadMoreReqIdRef.current) return;
+
+      const data = await res.json();
+      if (reqId !== loadMoreReqIdRef.current) return;
+
+      if (Array.isArray(data.products)) {
+        setProducts((prev) => {
+          const seen = new Set(prev.map((p) => p.id));
+          const uniqueNext = data.products.filter((p: Product) => !seen.has(p.id));
+          return [...prev, ...uniqueNext];
+        });
+        setPage(data.page || nextPage);
+        if (typeof data.total === 'number') setTotalCount(data.total);
+        setHasMore(Boolean(data.hasMore));
       }
-    } catch (err) {
-      console.error('Failed to load more products:', err);
+    } catch (err: any) {
+      if (err?.name !== 'AbortError') {
+        console.error('Failed to load more products:', err);
+      }
     } finally {
-      setIsLoadingMore(false);
+      if (reqId === loadMoreReqIdRef.current) {
+        setIsLoadingMore(false);
+      }
     }
-  };
+  }, [isLoadingMore, hasMore, page, searchParams, initialCategory, initialTarget, initialQuery]);
 
   // Active filter count for toolbar badge
   const activeFilterCount = useMemo(() => {
@@ -323,20 +361,21 @@ export const PLPPageContent: React.FC<PLPPageContentProps> = ({
 
       {/* ONE Sticky Toolbar */}
       <ShopToolbar
-        productCount={products.length}
+        productCount={totalCount}
         activeFilterCount={activeFilterCount}
         onOpenFilter={() => setFilterDrawerOpen(true)}
         onOpenSort={() => setSortModalOpen(true)}
         mobileColumns={mobileColumns}
-        setMobileColumns={setMobileColumns}
+        setMobileColumns={handleSetMobileColumns}
         desktopColumns={desktopColumns}
-        setDesktopColumns={setDesktopColumns}
+        setDesktopColumns={handleSetDesktopColumns}
         currentSortLabel={currentSortLabel}
       />
 
       {/* Active Filter Removable Chips Row */}
       <ActiveFilterChips
         filters={currentFilters}
+        priceBounds={priceBounds}
         onRemove={handleRemoveFilter}
         onClearAll={handleClearAllFilters}
       />

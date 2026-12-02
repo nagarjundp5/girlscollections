@@ -2,10 +2,11 @@ import React from 'react';
 import Link from 'next/link';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { Product } from '@/data/shopData';
-import { cl } from '@/lib/cloudinary';
+import { getOptimizedImageUrl } from '@/lib/cloudinary';
 import { formatCardSize, FormattedCardSize } from '@/lib/size-display';
 import { WishlistHeartIsland } from './WishlistHeartIsland';
 import { SizeBoxesIsland } from './SizeBoxesIsland';
+import { PlpCardImage } from './PlpCardImage';
 
 interface ProductCardProps {
   product: Product;
@@ -19,7 +20,6 @@ export const ProductCard: React.FC<ProductCardProps> = ({
   priority = false,
 }) => {
   const isEager = priority || index < 4;
-  const isBelowFold = index >= 8;
 
   // Process images: up to 5 images for the mini carousel
   const productImages = (Array.isArray(product.images) && product.images.length > 0
@@ -30,18 +30,8 @@ export const ProductCard: React.FC<ProductCardProps> = ({
   const primaryImgRaw = productImages[0] || '';
   const hasMultipleImages = productImages.length > 1;
 
-  // Cloudinary responsive srcset for primary image (3:4 padded with b_auto, no crop)
-  const primarySrc = primaryImgRaw ? cl(primaryImgRaw, { w: 600, ar: '3:4', c: 'pad', b: 'auto' }) : '';
-  const primarySrcset = primaryImgRaw
-    ? `${cl(primaryImgRaw, { w: 400, ar: '3:4', c: 'pad', b: 'auto' })} 400w, ` +
-      `${cl(primaryImgRaw, { w: 600, ar: '3:4', c: 'pad', b: 'auto' })} 600w, ` +
-      `${cl(primaryImgRaw, { w: 800, ar: '3:4', c: 'pad', b: 'auto' })} 800w`
-    : undefined;
-
-  // Blur placeholder
-  const blurPlaceholder = primaryImgRaw
-    ? cl(primaryImgRaw, { w: 24, blur: 200 })
-    : undefined;
+  // Cloudinary responsive URL for primary image (full image with object-contain, no crop)
+  const primarySrc = primaryImgRaw ? getOptimizedImageUrl(primaryImgRaw, 600) : '';
 
   // Normalize sizes
   const rawSizes = Array.isArray(product.sizes) ? product.sizes : [];
@@ -69,14 +59,10 @@ export const ProductCard: React.FC<ProductCardProps> = ({
     <div
       data-product-card
       data-card-id={product.id}
-      style={{
-        contentVisibility: isBelowFold ? 'auto' : undefined,
-        containIntrinsicSize: isBelowFold ? '0 540px' : undefined,
-      }}
-      className="group relative flex flex-col w-full rounded-2xl overflow-hidden bg-white border border-[#EADFD6] shadow-[0_2px_10px_rgba(28,20,23,0.04)] p-0 m-0 select-none"
+      className="group relative flex flex-col w-full overflow-hidden bg-white p-0 m-0 select-none"
     >
       {/* Clickable Image Area with Mini Carousel (3:4 fixed frame) */}
-      <div className="relative block w-full aspect-[3/4] overflow-hidden rounded-t-2xl bg-[#FAF8F5]">
+      <div className="relative block w-full aspect-[3/4] overflow-hidden bg-[#FAF8F5]">
         {hasMultipleImages ? (
           /* CSS Scroll-Snap Mini Carousel */
           <div
@@ -89,11 +75,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
             }}
           >
             {productImages.map((imgRaw, imgIdx) => {
-              const src = cl(imgRaw, { w: 720, ar: '2:3', c: 'fill', g: 'auto' });
-              const srcset =
-                `${cl(imgRaw, { w: 360, ar: '2:3', c: 'fill', g: 'auto' })} 360w, ` +
-                `${cl(imgRaw, { w: 540, ar: '2:3', c: 'fill', g: 'auto' })} 540w, ` +
-                `${cl(imgRaw, { w: 720, ar: '2:3', c: 'fill', g: 'auto' })} 720w`;
+              const src = getOptimizedImageUrl(imgRaw, 600);
 
               return (
                 <div
@@ -105,19 +87,10 @@ export const ProductCard: React.FC<ProductCardProps> = ({
                     className="block w-full h-full relative"
                     prefetch={index < 4}
                   >
-                    <img
+                    <PlpCardImage
                       src={src}
-                      srcSet={srcset}
-                      sizes="(max-width: 768px) 50vw, (max-width: 1440px) 25vw, 360px"
                       alt={`${product.name} - View ${imgIdx + 1}`}
-                      loading={imgIdx === 0 && isEager ? 'eager' : 'lazy'}
-                      decoding={imgIdx === 0 && isEager ? 'sync' : 'async'}
-                      style={{
-                        backgroundImage:
-                          imgIdx === 0 && blurPlaceholder ? `url(${blurPlaceholder})` : undefined,
-                        backgroundSize: 'cover',
-                      }}
-                      className="w-full h-full object-cover block rounded-t-2xl transition-opacity duration-300"
+                      eager={imgIdx === 0 && isEager}
                     />
                   </Link>
                 </div>
@@ -131,22 +104,14 @@ export const ProductCard: React.FC<ProductCardProps> = ({
             className="block w-full h-full relative"
             prefetch={index < 4}
           >
-            <img
+            <PlpCardImage
               src={primarySrc}
-              srcSet={primarySrcset}
-              sizes="(max-width: 768px) 50vw, (max-width: 1440px) 25vw, 360px"
               alt={product.name}
-              loading={isEager ? 'eager' : 'lazy'}
-              decoding={isEager ? 'sync' : 'async'}
-              style={{
-                backgroundImage: blurPlaceholder ? `url(${blurPlaceholder})` : undefined,
-                backgroundSize: 'cover',
-              }}
-              className="w-full h-full object-cover block rounded-t-2xl transition-opacity duration-300"
+              eager={isEager}
             />
           </Link>
         ) : (
-          <div className="w-full h-full flex items-center justify-center bg-[#F3EFEA] text-neutral-400 font-sans text-xs">
+          <div className="w-full h-full flex items-center justify-center bg-[#FAF8F5] text-neutral-400 font-sans text-xs">
             No Image
           </div>
         )}

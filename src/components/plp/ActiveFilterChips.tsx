@@ -6,12 +6,14 @@ import { DraftFilters } from './FilterDrawerPortal';
 
 interface ActiveFilterChipsProps {
   filters: DraftFilters;
+  priceBounds?: { min: number; max: number };
   onRemove: (type: keyof DraftFilters, value?: string) => void;
   onClearAll: () => void;
 }
 
 export const ActiveFilterChips: React.FC<ActiveFilterChipsProps> = ({
   filters,
+  priceBounds = { min: 500, max: 35000 },
   onRemove,
   onClearAll,
 }) => {
@@ -25,7 +27,7 @@ export const ActiveFilterChips: React.FC<ActiveFilterChipsProps> = ({
   filters.occasions.forEach((o) => chips.push({ label: o, type: 'occasions', val: o }));
   if (filters.discount > 0) chips.push({ label: `${filters.discount}%+ off`, type: 'discount' });
   if (filters.inStockOnly) chips.push({ label: 'In Stock', type: 'inStockOnly' });
-  if (filters.minPrice > 500 || filters.maxPrice < 35000) {
+  if (filters.minPrice > priceBounds.min || filters.maxPrice < priceBounds.max) {
     chips.push({ label: `₹${filters.minPrice} - ₹${filters.maxPrice}`, type: 'minPrice' });
   }
 
