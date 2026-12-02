@@ -38,7 +38,7 @@ export async function GET(request: Request) {
     return NextResponse.json({ items: cartRow?.items || [] });
   } catch (err: any) {
     console.error('[Cart GET Error]:', err);
-    return NextResponse.json({ error: 'Failed to fetch cart' }, { status: 500 });
+    return NextResponse.json({ items: [], degraded: true });
   }
 }
 
@@ -46,7 +46,7 @@ export async function POST(request: Request) {
   try {
     const userId = await getAuthUserId(request);
     if (!userId) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+      return NextResponse.json({ items: [], guest: true });
     }
 
     const ip = request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || '127.0.0.1';
@@ -157,6 +157,6 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Invalid cart data' }, { status: 400 });
     }
     console.error('[Cart POST Error]:', err);
-    return NextResponse.json({ error: 'Failed to update cart' }, { status: 500 });
+    return NextResponse.json({ items: [], degraded: true });
   }
 }

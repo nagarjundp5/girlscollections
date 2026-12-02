@@ -175,101 +175,101 @@ export default function CartPage() {
               const isLowStock = typeof stockForSize === 'number' && stockForSize > 0 && stockForSize <= 3;
 
               return (
-              <div
-                key={`${item.id}-${item.size}`}
-                className="p-4 sm:p-5 rounded-2xl border border-zariGold/30 bg-white shadow-md flex gap-4 sm:gap-6 items-start"
-                role="listitem"
-              >
-                {/* Product Thumbnail */}
-                <div className="relative w-[72px] h-[96px] sm:w-24 sm:h-32 rounded-[12px] overflow-hidden bg-[#FBF8F4] border border-[#EADFD6] shrink-0">
-                  <NextImage
-                    src={getOptimizedImageUrl(item.image, 200) || '/logo.png'}
-                    alt={`${item.name} — size ${item.size}`}
-                    fill
-                    sizes="96px"
-                    className="object-contain object-center"
-                  />
-                </div>
+                <div
+                  key={`${item.id}-${item.size}`}
+                  className="p-4 sm:p-5 rounded-2xl border border-zariGold/30 bg-white shadow-md flex gap-4 sm:gap-6 items-start"
+                  role="listitem"
+                >
+                  {/* Product Thumbnail */}
+                  <div className="relative w-[72px] h-[96px] sm:w-24 sm:h-32 rounded-[12px] overflow-hidden bg-[#FBF8F4] border border-[#EADFD6] shrink-0">
+                    <NextImage
+                      src={getOptimizedImageUrl(item.image, 200) || '/logo.png'}
+                      alt={`${item.name} — size ${item.size}`}
+                      fill
+                      sizes="96px"
+                      className="object-contain object-center"
+                    />
+                  </div>
 
-                {/* Product Details */}
-                <div className="flex-1 flex flex-col justify-between min-w-0 h-full">
-                  <div>
-                    <div className="flex justify-between items-start gap-2">
-                      <div>
-                        <span className="text-[9.5px] text-zariGold font-bold uppercase tracking-[0.2em] font-mono block">
-                          THE GIRLS COLLECTIONS
-                        </span>
-                        <h3 className="text-sm sm:text-base font-serif font-bold text-navy mt-1 leading-snug truncate">
-                          {item.name}
-                        </h3>
-                        <p className="text-xs text-charcoal-muted font-medium mt-1">
-                          Size: <span className="font-bold text-navy">{formatSizeLabel(item.size)}</span>
-                        </p>
-                        {isLowStock && (
-                          <p className="text-xs font-semibold text-[var(--cta)] mt-1">
-                            Only {stockForSize} left
+                  {/* Product Details */}
+                  <div className="flex-1 flex flex-col justify-between min-w-0 h-full">
+                    <div>
+                      <div className="flex justify-between items-start gap-2">
+                        <div>
+                          <span className="text-[9.5px] text-zariGold font-bold uppercase tracking-[0.2em] font-mono block">
+                            THE GIRLS COLLECTIONS
+                          </span>
+                          <h3 className="text-sm sm:text-base font-serif font-bold text-navy mt-1 leading-snug truncate">
+                            {item.name}
+                          </h3>
+                          <p className="text-xs text-charcoal-muted font-medium mt-1">
+                            Size: <span className="font-bold text-navy">{formatSizeLabel(item.size)}</span>
                           </p>
-                        )}
+                          {isLowStock && (
+                            <p className="text-xs font-semibold text-[var(--cta)] mt-1">
+                              Only {stockForSize} left
+                            </p>
+                          )}
+                        </div>
+                        <span className="text-base font-bold text-navy shrink-0 font-sans">
+                          ₹{((item.price * item.quantity) / 100).toLocaleString('en-IN', { minimumFractionDigits: 0 })}
+                        </span>
                       </div>
-                      <span className="text-base font-bold text-navy shrink-0 font-sans">
-                        ₹{((item.price * item.quantity) / 100).toLocaleString('en-IN', { minimumFractionDigits: 0 })}
-                      </span>
-                    </div>
-                  </div>
-
-                  <div className="flex flex-wrap items-center justify-between gap-2 mt-4 pt-3 border-t border-zariGold/10">
-                    {/* Quantity Selector */}
-                    <div className="flex items-center border border-zariGold/30 rounded-lg bg-ivory/60" role="group" aria-label="Quantity controls">
-                      <button
-                        onClick={() => updateQuantity(item.id, item.size, item.quantity - 1)}
-                        className="w-8 h-8 flex items-center justify-center text-navy hover:text-zariGold transition-colors"
-                        aria-label={`Decrease quantity of ${item.name}`}
-                      >
-                        <Minus className="w-3 h-3" />
-                      </button>
-                      <span className="text-xs px-2 text-navy font-bold w-7 text-center select-none font-sans">
-                        {item.quantity}
-                      </span>
-                      <button
-                        onClick={() => updateQuantity(item.id, item.size, item.quantity + 1)}
-                        disabled={maxStock !== undefined && item.quantity >= maxStock}
-                        className="w-8 h-8 flex items-center justify-center text-navy hover:text-zariGold transition-colors disabled:opacity-35 disabled:cursor-not-allowed"
-                        aria-label={`Increase quantity of ${item.name}`}
-                      >
-                        <Plus className="w-3 h-3" />
-                      </button>
                     </div>
 
-                    <div className="flex items-center gap-3">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          toggleWishlist(item.id);
-                          removeItem(item.id, item.size);
-                          toast.info(`Moved ${item.name} to wishlist.`);
-                        }}
-                        className="text-charcoal-muted hover:text-[var(--cta)] transition-colors flex items-center gap-1 text-xs font-semibold cursor-pointer"
-                      >
-                        <Heart className="w-3.5 h-3.5" />
-                        <span>Move to wishlist</span>
-                      </button>
+                    <div className="flex flex-wrap items-center justify-between gap-2 mt-4 pt-3 border-t border-zariGold/10">
+                      {/* Quantity Selector */}
+                      <div className="flex items-center border border-zariGold/30 rounded-lg bg-ivory/60" role="group" aria-label="Quantity controls">
+                        <button
+                          onClick={() => updateQuantity(item.id, item.size, item.quantity - 1)}
+                          className="w-8 h-8 flex items-center justify-center text-navy hover:text-zariGold transition-colors"
+                          aria-label={`Decrease quantity of ${item.name}`}
+                        >
+                          <Minus className="w-3 h-3" />
+                        </button>
+                        <span className="text-xs px-2 text-navy font-bold w-7 text-center select-none font-sans">
+                          {item.quantity}
+                        </span>
+                        <button
+                          onClick={() => updateQuantity(item.id, item.size, item.quantity + 1)}
+                          disabled={maxStock !== undefined && item.quantity >= maxStock}
+                          className="w-8 h-8 flex items-center justify-center text-navy hover:text-zariGold transition-colors disabled:opacity-35 disabled:cursor-not-allowed"
+                          aria-label={`Increase quantity of ${item.name}`}
+                        >
+                          <Plus className="w-3 h-3" />
+                        </button>
+                      </div>
 
-                      {/* Remove item button */}
-                      <button
-                        onClick={() => {
-                          removeItem(item.id, item.size);
-                          toast.info(`Removed ${item.name} from bag.`);
-                        }}
-                        className="text-rose-700 hover:text-rose-900 transition-colors flex items-center gap-1 text-xs font-semibold cursor-pointer"
-                        aria-label={`Remove ${item.name} from bag`}
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                        <span>Remove</span>
-                      </button>
+                      <div className="flex items-center gap-3">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            toggleWishlist(item.id);
+                            removeItem(item.id, item.size);
+                            toast.info(`Moved ${item.name} to wishlist.`);
+                          }}
+                          className="text-charcoal-muted hover:text-[var(--cta)] transition-colors flex items-center gap-1 text-xs font-semibold cursor-pointer"
+                        >
+                          <Heart className="w-3.5 h-3.5" />
+                          <span>Move to wishlist</span>
+                        </button>
+
+                        {/* Remove item button */}
+                        <button
+                          onClick={() => {
+                            removeItem(item.id, item.size);
+                            toast.info(`Removed ${item.name} from bag.`);
+                          }}
+                          className="text-rose-700 hover:text-rose-900 transition-colors flex items-center gap-1 text-xs font-semibold cursor-pointer"
+                          aria-label={`Remove ${item.name} from bag`}
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                          <span>Remove</span>
+                        </button>
+                      </div>
                     </div>
                   </div>
                 </div>
-              </div>
               );
             })}
           </div>
@@ -289,13 +289,13 @@ export default function CartPage() {
                 href={buildWhatsAppUrl(
                   items.length > 0
                     ? `Hi The Girls Collections! I need help with my cart:\n${items
-                        .map((i) => `• ${i.name} (${formatSizeLabel(i.size)}) x${i.quantity}`)
-                        .join('\n')}\nTotal: ₹${Math.round(Math.max(0, subtotal - discountAmount + shippingCharge) / 100).toLocaleString('en-IN')}`
+                      .map((i) => `• ${i.name} (${formatSizeLabel(i.size)}) x${i.quantity}`)
+                      .join('\n')}\nTotal: ₹${Math.round(Math.max(0, subtotal - discountAmount + shippingCharge) / 100).toLocaleString('en-IN')}`
                     : "Hi The Girls Collections! I need help with my shopping bag."
                 )}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="underline font-bold text-navy hover:text-zariGold transition-colors"
+                className="underline font-bold text-navy hover:text-zariGold transition-colors whitespace-nowrap"
               >
                 +91 {siteConfig.phone}
               </a>
@@ -466,10 +466,6 @@ export default function CartPage() {
                 <span>COD available (₹200 advance)</span>
               </div>
               <div className="flex items-center gap-1.5">
-                <RotateCcw className="w-3.5 h-3.5 text-zariGold shrink-0" />
-                <span>7 days exchange</span>
-              </div>
-              <div className="flex items-center gap-1.5">
                 <ShieldCheck className="w-3.5 h-3.5 text-zariGold shrink-0" />
                 <span>100% secure payments</span>
               </div>
@@ -532,7 +528,7 @@ export default function CartPage() {
       </div>
 
       {/* Sticky Mobile Checkout Bar above bottom nav */}
-      <div className="fixed bottom-[64px] inset-x-0 z-40 lg:hidden bg-[#FBF8F4]/95 backdrop-blur-md border-t border-[#EADFD6] px-4 py-3 flex items-center justify-between gap-3 shadow-lg">
+      <div className="fixed bottom-[calc(64px+env(safe-area-inset-bottom,0px))] inset-x-0 z-40 lg:hidden bg-[#FBF8F4]/95 backdrop-blur-md border-t border-[#EADFD6] px-4 py-3 flex items-center justify-between gap-3 shadow-lg">
         <div>
           <span className="text-[11px] text-[#6B6F85] block">Total</span>
           <span className="text-base font-bold text-navy">

@@ -641,10 +641,6 @@ export const CartDrawer: React.FC = () => {
                       <span>COD available (₹200 advance)</span>
                     </div>
                     <div className="flex items-center gap-1.5">
-                      <RotateCcw className="w-3.5 h-3.5 text-[#B8903A] shrink-0" />
-                      <span>7 days exchange</span>
-                    </div>
-                    <div className="flex items-center gap-1.5">
                       <ShieldCheck className="w-3.5 h-3.5 text-[#B8903A] shrink-0" />
                       <span>100% secure payments</span>
                     </div>

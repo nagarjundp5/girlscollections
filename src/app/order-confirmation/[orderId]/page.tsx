@@ -116,7 +116,7 @@ export default async function OrderConfirmationPage({ params }: { params: { orde
   const shippingRupees = (order.shipping_charge || 0) > 100000 ? Math.round((order.shipping_charge || 0) / 100) : (order.shipping_charge || 0);
 
   return (
-    <main className="min-h-screen bg-[#FBF7F1] text-[#1C1417] pt-24 sm:pt-28 pb-20 px-4 md:px-8">
+    <main className="min-h-screen bg-[#FBF7F1] text-[#1C1417] pt-24 sm:pt-28 pb-36 sm:pb-24 px-4 md:px-8">
       <div className="max-w-2xl mx-auto space-y-6">
         {/* Live Order Tracker (Header, Tracking, Timeline, WhatsApp & Continue Shopping Buttons) */}
         <LiveOrderTracker

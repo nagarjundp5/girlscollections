@@ -111,13 +111,10 @@ export async function POST(request: Request) {
       return new Promise<any>((resolve, reject) => {
         const stream = cloudinary.uploader.upload_stream(
           {
-            folder: 'drftn-products',
+            folder: 'tgc/products',
+            use_filename: true,
+            unique_filename: true,
             resource_type: 'image',
-            transformation: [
-              { quality: 'auto', fetch_format: 'auto' },
-              { effect: 'improve' },
-              { effect: 'sharpen:60' }
-            ],
             ...uploadOptions,
           },
           (error, result) => {
@@ -183,17 +180,11 @@ export async function POST(request: Request) {
       uploadResult = await doCloudinaryUpload(currentBuffer, {});
     }
 
-    let secureUrl: string = uploadResult.secure_url || uploadResult.url;
+    // Always store and return the exact canonical secure_url and public_id from Cloudinary
+    const secureUrl: string = uploadResult.secure_url || uploadResult.url;
 
-    // Ensure transformation delivery parameters are formatted into the URL
-    if (secureUrl && secureUrl.includes('/upload/')) {
-      if (!secureUrl.includes('f_auto,q_auto,e_improve,e_sharpen:60')) {
-        secureUrl = secureUrl.replace('/upload/', '/upload/f_auto,q_auto,e_improve,e_sharpen:60/');
-      }
-    }
-
-    return NextResponse.json({ 
-      secure_url: secureUrl, 
+    return NextResponse.json({
+      secure_url: secureUrl,
       public_id: uploadResult.public_id,
       width: uploadResult.width,
       height: uploadResult.height,

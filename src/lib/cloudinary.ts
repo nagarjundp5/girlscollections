@@ -96,8 +96,9 @@ export function cl(
     if (options.blur !== undefined) blur = options.blur;
   }
 
-  // Non-cloudinary external links pass through untouched
+  // Local public assets and non-cloudinary external links pass through untouched
   if (
+    publicIdOrUrl.startsWith('/') ||
     publicIdOrUrl.startsWith('data:') ||
     publicIdOrUrl.startsWith('blob:') ||
     (publicIdOrUrl.startsWith('http') && !publicIdOrUrl.includes('res.cloudinary.com'))
@@ -163,6 +164,15 @@ export function getOptimizedImageUrl(
  * Generates a tiny blurred placeholder URL for progressive Next.js blurDataURL
  */
 export function clBlur(publicIdOrUrl: string): string {
+  if (
+    !publicIdOrUrl ||
+    publicIdOrUrl.startsWith('/') ||
+    publicIdOrUrl.startsWith('data:') ||
+    publicIdOrUrl.startsWith('blob:') ||
+    (publicIdOrUrl.startsWith('http') && !publicIdOrUrl.includes('res.cloudinary.com'))
+  ) {
+    return publicIdOrUrl;
+  }
   const publicId = extractCloudinaryPublicId(publicIdOrUrl);
   if (!publicId) return publicIdOrUrl;
   return `https://res.cloudinary.com/${CLOUD_NAME}/image/upload/f_auto,q_auto,w_24,e_blur:200/${publicId}`;

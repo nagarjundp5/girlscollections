@@ -116,17 +116,18 @@ export default function LiveOrderTracker({
     { key: 'delivered', label: isPickup ? 'Collected' : 'Delivered', desc: 'Package safely handed over' },
   ];
 
-  let currentStepIndex = 0;
+  let currentStepIndex = 1;
   if (normalizedStatus === 'delivered' || normalizedStatus === 'collected') {
     currentStepIndex = 4;
   } else if (normalizedStatus === 'out_for_delivery') {
     currentStepIndex = 3;
   } else if (normalizedStatus === 'shipped' || normalizedStatus === 'shiprocket_created' || normalizedStatus === 'ready_for_pickup') {
     currentStepIndex = 2;
-  } else if (normalizedStatus === 'packing' || normalizedStatus === 'preparing' || normalizedStatus === 'packed') {
+  } else if (normalizedStatus === 'confirmed' || normalizedStatus === 'placed' || normalizedStatus === 'cancellation_window' || normalizedStatus === 'packing' || normalizedStatus === 'preparing' || normalizedStatus === 'packed') {
+    // Confirmed is completed; Packing is the current active step
     currentStepIndex = 1;
   } else {
-    currentStepIndex = 0; // confirmed / placed
+    currentStepIndex = 0;
   }
 
   const isShippedOrBeyond = currentStepIndex >= 2;
@@ -176,7 +177,7 @@ export default function LiveOrderTracker({
       </div>
 
       {/* ── TRACKING CARD ── */}
-      <div className="bg-white border border-[#EFE7E2] rounded-3xl p-6 sm:p-7 shadow-xs space-y-4">
+      <div className="bg-white border border-[#EFE7E2] rounded-3xl p-4 sm:p-5 shadow-xs space-y-4">
         <div className="flex items-center justify-between pb-3 border-b border-[#EFE7E2]">
           <div className="flex items-center gap-2.5">
             <div className="w-8 h-8 rounded-full bg-[#FAF6EE] border border-[#B8924A]/30 flex items-center justify-center text-[#B8924A]">
@@ -251,38 +252,53 @@ export default function LiveOrderTracker({
       </div>
 
       {/* ── VERTICAL ORDER TIMELINE ── */}
-      <div className="bg-white border border-[#EFE7E2] rounded-3xl p-6 sm:p-7 shadow-xs space-y-4">
+      <div className="bg-white border border-[#EFE7E2] rounded-3xl p-4 sm:p-5 shadow-xs space-y-4">
         <h2 className="text-sm font-serif font-bold text-[#1C1417] border-b border-[#EFE7E2] pb-3">
           Order Status Timeline
         </h2>
 
-        <div className="relative pl-6 sm:pl-8 space-y-6 pt-2">
-          {/* Vertical connecting line */}
-          <div className="absolute left-[11px] sm:left-[15px] top-4 bottom-4 w-[2px] bg-[#EFE7E2]" />
-
+        <div className="pt-1">
           {steps.map((step, idx) => {
-            const isCompleted = idx <= currentStepIndex;
-            const isCurrent = idx === currentStepIndex;
+            const isCompleted = idx < currentStepIndex || (currentStepIndex === 4 && idx === 4);
+            const isCurrent = idx === currentStepIndex && currentStepIndex < 4;
+            const isLast = idx === steps.length - 1;
 
             return (
-              <div key={step.key} className="relative flex items-start gap-3.5">
-                {/* Dot */}
-                <div
-                  className={`absolute -left-[19px] sm:-left-[23px] top-0.5 w-6 h-6 rounded-full flex items-center justify-center border-2 transition-colors ${
-                    isCompleted
-                      ? 'bg-[#3B1230] border-[#3B1230] text-white'
-                      : 'bg-white border-[#D6C7BE] text-transparent'
-                  }`}
-                >
-                  {isCompleted ? (
-                    <Check className="w-3.5 h-3.5 stroke-[2.5]" />
-                  ) : (
-                    <span className="w-1.5 h-1.5 rounded-full bg-[#D6C7BE]" />
-                  )}
+              <div key={step.key} className={`relative flex items-start gap-4 ${isLast ? 'pb-0' : 'pb-6'}`}>
+                {/* Vertical connector segment centered on the 32px icon column, between icons only */}
+                {!isLast && (
+                  <div
+                    aria-hidden="true"
+                    className={`absolute left-4 top-8 bottom-0 w-[2px] -translate-x-1/2 z-0 ${
+                      isCompleted ? 'bg-[#3B1230]/35' : 'bg-[#EFE7E2]'
+                    }`}
+                  />
+                )}
+
+                {/* Fixed 32px left column with uniform 32px icon */}
+                <div className="w-8 shrink-0 flex justify-center relative z-10">
+                  <div
+                    className={`w-8 h-8 rounded-full flex items-center justify-center border-2 transition-colors ${
+                      isCompleted
+                        ? 'bg-[#3B1230] border-[#3B1230] text-white'
+                        : isCurrent
+                        ? 'bg-white border-[#3B1230] text-[#3B1230] ring-4 ring-[#3B1230]/15'
+                        : 'bg-white border-[#D6C7BE] text-[#D6C7BE]'
+                    }`}
+                  >
+                    {isCompleted ? (
+                      <Check className="w-4 h-4 stroke-[2.5]" />
+                    ) : isCurrent ? (
+                      <span className="w-2.5 h-2.5 rounded-full bg-[#3B1230]" />
+                    ) : (
+                      <span className="w-2 h-2 rounded-full bg-[#D6C7BE]" />
+                    )}
+                  </div>
                 </div>
 
-                <div className="space-y-0.5 flex-1">
-                  <div className="flex items-center gap-2">
+                {/* Step title and description left-aligned on the same x position */}
+                <div className="flex-1 min-w-0 pt-0.5 space-y-0.5">
+                  <div className="flex flex-wrap items-center gap-2">
                     <span
                       className={`text-xs font-sans uppercase tracking-wider font-bold ${
                         isCurrent ? 'text-[#3B1230]' : isCompleted ? 'text-[#1C1417]' : 'text-gray-400'

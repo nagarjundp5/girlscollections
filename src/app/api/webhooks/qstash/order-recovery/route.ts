@@ -7,9 +7,10 @@ import { confirmAndWriteOrder } from '@/lib/order-db-helper';
 import { db } from '@/db';
 import * as schema from '@/db/schema';
 import { eq } from 'drizzle-orm';
-import { razorpay } from '@/lib/razorpay';
+import { getRazorpayClient } from '@/lib/razorpay';
 import { Client } from '@upstash/qstash';
 import { getSiteUrl, getQStashPublishHeaders } from '@/lib/getSiteUrl';
+import { siteConfig } from '@/lib/siteConfig';
 
 /**
  * POST /api/webhooks/qstash/order-recovery
@@ -37,7 +38,7 @@ export async function POST(request: Request) {
 
     console.log(`[OrderRecovery Worker] Processing recovery for payment ${razorpayPaymentId}, order ${orderId}, attempt ${attempt}`);
 
-    // 1. Idempotency Check: see if order or payment already exists in Neon DB
+    // 1. Idempotency Check: see if payment OR order already exists in Neon DB
     const [existingPayment] = await db
       .select()
       .from(schema.payments)
@@ -45,13 +46,32 @@ export async function POST(request: Request) {
       .limit(1);
 
     if (existingPayment) {
-      console.log(`[OrderRecovery Worker] Order already committed for payment ${razorpayPaymentId}. Marking recovered.`);
+      console.log(`[OrderRecovery Worker] Payment ${razorpayPaymentId} already committed. Marking recovered.`);
       await firestoreService.updateDoc('paid_unfulfilled', razorpayPaymentId, {
         status: 'recovered',
         order_id: existingPayment.order_id,
         updated_at: new Date().toISOString(),
-      });
+      }).catch(() => {});
       return NextResponse.json({ success: true, message: 'Already committed' });
+    }
+
+    if (orderId) {
+      const [existingOrder] = await db
+        .select()
+        .from(schema.orders)
+        .where(eq(schema.orders.id, orderId))
+        .limit(1);
+
+      if (existingOrder) {
+        console.log(`[OrderRecovery Worker] Order ${orderId} already committed. Marking recovered.`);
+        await firestoreService.updateDoc('paid_unfulfilled', razorpayPaymentId, {
+          status: 'recovered',
+          order_id: existingOrder.id,
+          order_number: existingOrder.order_number,
+          updated_at: new Date().toISOString(),
+        }).catch(() => {});
+        return NextResponse.json({ success: true, message: 'Order already committed' });
+      }
     }
 
     // 2. Fetch checkout doc
@@ -113,7 +133,10 @@ export async function POST(request: Request) {
     } catch (createErr: any) {
       console.error(`[OrderRecovery Worker] Recovery attempt ${attempt} failed:`, createErr);
 
-      if (attempt < 5) {
+      const errMsg = createErr?.message || String(createErr);
+      const isBusinessOutOfStock = errMsg.startsWith('OUT_OF_STOCK_REFUND:');
+
+      if (!isBusinessOutOfStock && attempt < 5) {
         const nextAttempt = attempt + 1;
         const delaySeconds = Math.min(180, Math.pow(2, attempt) * 15); // 15s, 30s, 60s, 120s
 
@@ -133,15 +156,16 @@ export async function POST(request: Request) {
 
         await firestoreService.updateDoc('paid_unfulfilled', razorpayPaymentId, {
           attempts: nextAttempt,
-          last_error: createErr?.message || String(createErr),
+          last_error: errMsg,
           updated_at: new Date().toISOString(),
-        });
+        }).catch(() => {});
 
         return NextResponse.json({ success: false, message: `Requeued attempt ${nextAttempt} in ${delaySeconds}s` });
-      } else {
-        // Max retries exceeded -> initiate auto-refund to protect customer money
-        console.error(`[OrderRecovery Worker] Max retries (5) reached for payment ${razorpayPaymentId}. Triggering auto-refund.`);
+      } else if (isBusinessOutOfStock) {
+        // Confirmed business failure (out of stock) -> initiate auto-refund
+        console.warn(`[OrderRecovery Worker] Confirmed out-of-stock for ${razorpayPaymentId}. Initiating auto-refund.`);
         let refundSuccess = false;
+        const razorpay = getRazorpayClient();
 
         if (razorpay) {
           try {
@@ -149,7 +173,7 @@ export async function POST(request: Request) {
             await razorpay.payments.refund(razorpayPaymentId, {
               amount: refundAmount,
               notes: {
-                reason: `System unable to create order after payment: ${createErr?.message || 'fulfillment failure'}`,
+                reason: `Out of stock before order confirmation: ${errMsg}`,
                 order_id: checkout.id,
                 order_number: checkout.order_number,
               },
@@ -162,11 +186,55 @@ export async function POST(request: Request) {
 
         await firestoreService.updateDoc('paid_unfulfilled', razorpayPaymentId, {
           status: refundSuccess ? 'auto_refunded' : 'failed_needs_manual_refund',
-          final_error: createErr?.message || String(createErr),
+          final_error: errMsg,
           updated_at: new Date().toISOString(),
-        });
+        }).catch(() => {});
 
-        return NextResponse.json({ success: false, refunded: refundSuccess, error: 'Max retries exhausted' });
+        return NextResponse.json({ success: false, refunded: refundSuccess, reason: 'out_of_stock' });
+      } else {
+        // Server/DB error after max retries -> DO NOT auto-refund. Mark needs_review & alert admin.
+        console.error(
+          `[OrderRecovery Worker] Max retries (5) reached for ${razorpayPaymentId} due to server/DB error. Marking needs_review (payment kept captured). Error: ${errMsg}`
+        );
+
+        await firestoreService.updateDoc('paid_unfulfilled', razorpayPaymentId, {
+          status: 'needs_review',
+          final_error: errMsg,
+          updated_at: new Date().toISOString(),
+        }).catch(() => {});
+
+        if (process.env.RESEND_API_KEY) {
+          try {
+            const { Resend } = await import('resend');
+            const resend = new Resend(process.env.RESEND_API_KEY);
+            const alertTo = process.env.ADMIN_ALERT_EMAIL || siteConfig.email || 'thegirlscollections0@gmail.com';
+            await resend.emails.send({
+              from: process.env.RESEND_FROM_EMAIL || 'The Girls Collections <order@thegirlscollections.com>',
+              to: [alertTo],
+              subject: `[ACTION REQUIRED] Order Recovery Needs Review — ${checkout.order_number || orderId}`,
+              html: `
+                <div style="font-family:sans-serif;max-width:600px;margin:0 auto;padding:20px;border:1px solid #eee;border-radius:8px;">
+                  <h2 style="color:#4A111E;">Order Recovery Needs Review</h2>
+                  <p>Order recovery exhausted 5 retries due to a server/database error. <strong>No auto-refund was issued</strong>; the payment remains captured.</p>
+                  <p><strong>Order ID:</strong> ${checkout.id || orderId}<br/>
+                  <strong>Order Number:</strong> ${checkout.order_number || 'N/A'}<br/>
+                  <strong>Razorpay Payment ID:</strong> ${razorpayPaymentId}<br/>
+                  <strong>Payment Type:</strong> ${checkout.payment_type || 'prepaid'}</p>
+                  <p><strong>Error:</strong><br/><code>${errMsg}</code></p>
+                </div>
+              `,
+            });
+          } catch (mailErr) {
+            console.error('[OrderRecovery Worker] Failed to send needs_review alert email:', mailErr);
+          }
+        }
+
+        return NextResponse.json({
+          success: false,
+          refunded: false,
+          status: 'needs_review',
+          error: 'Max retries exhausted; marked needs_review',
+        });
       }
     }
   } catch (err: any) {

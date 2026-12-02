@@ -21,6 +21,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { useSearchParams } from 'next/navigation';
 import { getOptimizedImageUrl } from '@/lib/cloudinary';
+import { ProductImage } from '@/components/ui/CloudImage';
 import type { Product } from '@/types';
 
 // ---------------------------------------------------------------------------
@@ -85,10 +86,11 @@ function WallCard({ product, index }: WallCardProps) {
         onMouseLeave={() => setHovered(false)}
       >
         {/* Primary image */}
-        <Image
-          src={getOptimizedImageUrl(primaryImage, 600)}
+        <ProductImage
+          src={primaryImage}
           alt={product.name}
           fill
+          cloudinaryOptions={600}
           sizes="(max-width: 768px) 50vw, 25vw"
           className="object-contain transition-transform duration-500 group-hover:scale-[1.03]"
           priority={isAboveFold}
@@ -96,10 +98,11 @@ function WallCard({ product, index }: WallCardProps) {
 
         {/* Secondary image — hover swap (pointer:fine only via CSS) */}
         {hasSecond && (
-          <Image
-            src={getOptimizedImageUrl(secondaryImage, 600)}
+          <ProductImage
+            src={secondaryImage}
             alt={`${product.name} alternate view`}
             fill
+            cloudinaryOptions={600}
             sizes="(max-width: 768px) 50vw, 25vw"
             priority={false}
             className="object-contain absolute inset-0 transition-opacity duration-300 hover-swap-image"

@@ -62,10 +62,15 @@ export default function WhatsAppButton() {
 
   const isHidden = isDrawerOpen || isStickyBarOpen;
 
+  const isCartPage = pathname === '/cart';
+  const bottomOffsetClass = isCartPage
+    ? 'bottom-[calc(var(--bottomnav-h,64px)+var(--cart-sticky-h,80px)+16px)] md:bottom-6'
+    : 'bottom-[calc(64px+env(safe-area-inset-bottom,0px)+16px)] md:bottom-6';
+
   return (
     <div
       id="whatsapp-floating-button"
-      className={`fixed z-[70] items-center group select-none pointer-events-auto right-4 md:right-6 bottom-[calc(64px+env(safe-area-inset-bottom,0px)+16px)] md:bottom-6 transition-opacity duration-200 ${
+      className={`fixed z-[70] items-center group select-none pointer-events-auto right-4 md:right-6 ${bottomOffsetClass} transition-opacity duration-200 ${
         isHidden ? 'opacity-0 pointer-events-none invisible' : 'opacity-100'
       }`}
     >

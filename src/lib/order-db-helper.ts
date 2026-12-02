@@ -15,35 +15,57 @@ import { normalizeSize } from '@/lib/normalizeSize';
  * intentionally allowed to throw. Any failure rolls back the entire
  * transaction so order, payment, and job either ALL exist or NONE exist.
  */
+async function runTxStep(stepName: string, fn: () => Promise<any>): Promise<any> {
+  try {
+    return await fn();
+  } catch (err: any) {
+    console.error(
+      `[confirmAndWriteOrder] FIRST FAILING STATEMENT at step="${stepName}":`,
+      {
+        code: err?.code,
+        message: err?.message,
+        detail: err?.detail,
+        hint: err?.hint,
+        constraint: err?.constraint,
+        table: err?.table,
+        column: err?.column,
+      }
+    );
+    throw err;
+  }
+}
+
 export async function confirmAndWriteOrder(checkout: any, razorpayPaymentId: string) {
   const confirmedOrder = await db.transaction(async (tx: any) => {
 
     // ── Idempotency Guard 1: check by order UUID (same checkout called twice) ──
-    const [existingByOrderId] = await tx
-      .select()
-      .from(schema.orders)
-      .where(eq(schema.orders.id, checkout.id))
-      .limit(1);
+    const [existingByOrderId] = await runTxStep('idempotency_check_order_id', () =>
+      tx
+        .select()
+        .from(schema.orders)
+        .where(eq(schema.orders.id, checkout.id))
+        .limit(1)
+    );
 
     if (existingByOrderId) return existingByOrderId;
 
     // ── Idempotency Guard 2: check by razorpay_payment_id (browser + webhook race) ──
-    // payments.razorpay_payment_id has a UNIQUE constraint so only one can commit.
-    // This check catches the case where the webhook and browser both pass Guard 1
-    // (under concurrent execution with READ COMMITTED isolation) — the second caller
-    // will find the payment row already committed and return the linked order.
-    const [existingPayment] = await tx
-      .select()
-      .from(schema.payments)
-      .where(eq(schema.payments.razorpay_payment_id, razorpayPaymentId))
-      .limit(1);
+    const [existingPayment] = await runTxStep('idempotency_check_payment_id', () =>
+      tx
+        .select()
+        .from(schema.payments)
+        .where(eq(schema.payments.razorpay_payment_id, razorpayPaymentId))
+        .limit(1)
+    );
 
     if (existingPayment) {
-      const [existingOrder] = await tx
-        .select()
-        .from(schema.orders)
-        .where(eq(schema.orders.id, existingPayment.order_id))
-        .limit(1);
+      const [existingOrder] = await runTxStep('idempotency_fetch_order_by_payment', () =>
+        tx
+          .select()
+          .from(schema.orders)
+          .where(eq(schema.orders.id, existingPayment.order_id))
+          .limit(1)
+      );
       if (existingOrder) return existingOrder;
     }
 
@@ -171,13 +193,6 @@ export async function confirmAndWriteOrder(checkout: any, razorpayPaymentId: str
           .returning();
 
         newOrder = inserted;
-        if (checkout.user_id) {
-          await tx
-            .update(schema.userCarts)
-            .set({ status: 'purchased', updated_at: new Date() })
-            .where(eq(schema.userCarts.user_id, checkout.user_id))
-            .catch(() => {});
-        }
         break;
       } catch (err: any) {
         // Only retry on order_number unique collision (code 23505).
@@ -223,29 +238,33 @@ export async function confirmAndWriteOrder(checkout: any, razorpayPaymentId: str
     // ── Step 4: Insert payment record ──
     // NO .catch() — failure here MUST roll back the entire transaction.
     // An order without a payment record is a ghost order.
-    await tx.insert(schema.payments).values({
-      order_id: newOrder.id,
-      razorpay_order_id: checkout.razorpay_order_id,
-      razorpay_payment_id: razorpayPaymentId,
-      amount: isCod ? 20000 : checkout.total,
-      status: 'captured',
-      payment_type: isCod ? 'cod_booking' : 'prepaid',
-      is_booking_payment: isCod,
-      created_at: paidAt,
-      updated_at: paidAt,
-    });
+    await runTxStep('insert_payments', () =>
+      tx.insert(schema.payments).values({
+        order_id: newOrder.id,
+        razorpay_order_id: checkout.razorpay_order_id,
+        razorpay_payment_id: razorpayPaymentId,
+        amount: isCod ? 20000 : checkout.total,
+        status: 'captured',
+        payment_type: isCod ? 'cod_booking' : 'prepaid',
+        is_booking_payment: isCod,
+        created_at: paidAt,
+        updated_at: paidAt,
+      })
+    );
 
     // ── Step 5: Insert durable shipping job ──
     // NO .catch() — failure here MUST roll back the entire transaction.
     // An order without a shipping job will never be fulfilled.
-    await tx.insert(schema.shippingJobs).values({
-      order_id: newOrder.id,
-      run_after: cancelAllowedUntil,
-      status: 'PENDING',
-      attempts: 0,
-      created_at: paidAt,
-      updated_at: paidAt,
-    });
+    await runTxStep('insert_shipping_jobs', () =>
+      tx.insert(schema.shippingJobs).values({
+        order_id: newOrder.id,
+        run_after: cancelAllowedUntil,
+        status: 'PENDING',
+        attempts: 0,
+        created_at: paidAt,
+        updated_at: paidAt,
+      })
+    );
 
     return newOrder;
   });
@@ -290,6 +309,15 @@ export async function confirmAndWriteOrder(checkout: any, razorpayPaymentId: str
     }
 
     if (checkout.user_id) {
+      try {
+        await db
+          .update(schema.userCarts)
+          .set({ status: 'purchased', updated_at: new Date() })
+          .where(eq(schema.userCarts.user_id, checkout.user_id));
+      } catch (cartErr) {
+        console.warn('[confirmAndWriteOrder] Post-commit user_carts update warning:', cartErr);
+      }
+
       try {
         const { invalidateUserCache } = await import('@/lib/user-cache');
         await invalidateUserCache(checkout.user_id);

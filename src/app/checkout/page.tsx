@@ -109,7 +109,7 @@ export default function CheckoutPage() {
   const { items, getCartTotal, discountCode, applyDiscount, clearCart, hasHydrated } = useCartStore();
   const { addToast } = useToast();
   const { isSignedIn, isLoaded, user, openAuthModal } = useAuthSession();
-  const { detectLocation, lookupPincode, detecting: detectingLocation } = useLocationAutofill();
+  const { detectLocation, lookupPincode, detecting: detectingLocation, errorMsg: locationError, setErrorMsg: setLocationError } = useLocationAutofill();
 
   const [mounted, setMounted] = useState(false);
   const [currentStep, setCurrentStep] = useState<1 | 2 | 3>(1);
@@ -429,16 +429,29 @@ export default function CheckoutPage() {
   };
 
   const handleCheckoutDetectLocation = async () => {
+    setLocationError(null);
     const loc = await detectLocation();
     if (loc) {
       setFormData((prev) => ({
         ...prev,
-        pincode: prev.pincode || loc.pincode || '',
-        city: prev.city || loc.city || '',
-        state: prev.state || loc.state || '',
-        line2: prev.line2 || loc.area || '',
+        pincode: loc.pincode || prev.pincode,
+        city: loc.city || prev.city,
+        state: loc.state || prev.state,
+        line2: loc.area || prev.line2,
       }));
-      if (loc.pincode) void triggerEligibilityCheck(loc.pincode);
+      setFieldErrors((prev) => {
+        const next = { ...prev };
+        if (loc.pincode) delete next.pincode;
+        if (loc.city) delete next.city;
+        if (loc.state) delete next.state;
+        return next;
+      });
+      if (loc.pincode) {
+        void triggerEligibilityCheck(loc.pincode);
+      }
+      addToast('Location detected', 'success');
+    } else {
+      addToast('Could not detect location. Please enter your pincode manually.', 'error');
     }
   };
 
@@ -1246,6 +1259,9 @@ export default function CheckoutPage() {
                         </>
                       )}
                     </button>
+                    {locationError && (
+                      <p className="text-xs text-rose-600 mt-1.5">{locationError}</p>
+                    )}
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -1471,14 +1487,13 @@ export default function CheckoutPage() {
                 </div>
 
                 {/* Desktop Continue Button */}
-                <div className="hidden lg:block space-y-2.5">
+                <div className="hidden lg:block">
                   <button
                     type="submit"
                     className="w-full min-h-[48px] bg-[#D94F7E] hover:bg-[#C23F6D] text-white py-3.5 rounded-xl font-semibold text-base transition-colors cursor-pointer"
                   >
                     Continue to payment
                   </button>
-                  <p className="text-center text-xs text-[#6B6F85]">7 Days Exchange</p>
                 </div>
               </form>
             )}
@@ -1594,8 +1609,7 @@ export default function CheckoutPage() {
                       <span>Pay ₹{formattedTotal}</span>
                     )}
                   </button>
-                  <div className="flex items-center justify-between text-xs text-[#6B6F85] pt-1">
-                    <span>7 Days Exchange</span>
+                  <div className="flex items-center justify-center text-xs text-[#6B6F85] pt-1">
                     <span className="inline-flex items-center gap-1">
                       <ShieldCheck className="w-3.5 h-3.5 text-[#4A111E]" /> Secure payment by Razorpay
                     </span>
@@ -1684,7 +1698,7 @@ export default function CheckoutPage() {
                 </div>
 
                 <p className="text-xs text-[#6B6F85] pt-1">
-                  Free shipping over ₹1,999 • 7 Days Exchange
+                  Free shipping over ₹1,999
                 </p>
               </div>
             </div>
@@ -1745,9 +1759,11 @@ export default function CheckoutPage() {
             </button>
           )}
         </div>
-        <p className="text-center text-[11px] text-[#6B6F85] mt-1.5">
-          {currentStep === 2 ? '7 Days Exchange • Secure payment by Razorpay' : '7 Days Exchange'}
-        </p>
+        {currentStep === 2 && (
+          <p className="text-center text-[11px] text-[#6B6F85] mt-1.5">
+            Secure payment by Razorpay
+          </p>
+        )}
       </div>
     </div>
   );

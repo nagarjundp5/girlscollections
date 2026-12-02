@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import Image from 'next/image';
 import { Product } from '@/types';
-import { getOptimizedImageUrl } from '@/lib/cloudinary';
+import { ProductImage } from '@/components/ui/CloudImage';
 
 function getTotalStock(product: Product): number {
   return product.sizes
@@ -36,20 +36,22 @@ export default function EditProductCard({
     >
       <div className="relative overflow-hidden rounded-sm bg-[#FAF8F5] aspect-[4/5] w-full border border-zinc-200/60 group-hover:border-zinc-400 transition-colors duration-300">
         {/* Primary image */}
-        <Image
-          src={getOptimizedImageUrl(primaryImage, isHeroMobile ? 800 : 500)}
+        <ProductImage
+          src={primaryImage}
           alt={product.name}
           fill
+          cloudinaryOptions={isHeroMobile ? 800 : 500}
           sizes={isHeroMobile ? '(max-width: 768px) 100vw, 25vw' : '(max-width: 768px) 50vw, 25vw'}
           className="object-contain transition-transform duration-500 group-hover:scale-[1.03]"
           loading="lazy"
         />
         {/* Secondary image — hover swap on desktop */}
         {hasSecond && (
-          <Image
-            src={getOptimizedImageUrl(secondaryImage, isHeroMobile ? 800 : 500)}
+          <ProductImage
+            src={secondaryImage}
             alt={`${product.name} alternate view`}
             fill
+            cloudinaryOptions={isHeroMobile ? 800 : 500}
             sizes={isHeroMobile ? '(max-width: 768px) 100vw, 25vw' : '(max-width: 768px) 50vw, 25vw'}
             loading="lazy"
             className="object-contain absolute inset-0 transition-opacity duration-300 hover-swap-image"
