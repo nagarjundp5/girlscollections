@@ -10,7 +10,8 @@ import { dbService } from '@/lib/db';
 import { getOptimizedImageUrl } from '@/lib/cloudinary';
 import { toast } from '@/lib/toast';
 import { StoreSettings } from '@/types';
-import { MOCK_PRODUCTS } from '@/data/shopData';
+import { resolveBagDepartment } from '@/lib/division';
+import { PlpCardImage } from '@/components/plp/PlpCardImage';
 import { ButterflyMotif } from '@/components/ui/Motifs';
 import { siteConfig } from '@/lib/siteConfig';
 import { buildWhatsAppUrl } from '@/config/site';
@@ -110,9 +111,36 @@ export default function CartPage() {
   const amountToFreeShipping = Math.max(0, freeShippingThreshold - subtotal);
   const hasEarnedFreeShipping = subtotal >= freeShippingThreshold;
 
-  // Complementary Cross-Sell Recommendations (excluding items already in bag)
-  const cartItemIds = new Set(items.map((i) => i.id));
-  const crossSellProducts = MOCK_PRODUCTS.filter((p) => !cartItemIds.has(p.id)).slice(0, 6);
+  // Gender-matched "You May Also Like" recommendations (replaces Complete Your Look)
+  const bagDepartment = resolveBagDepartment(items);
+  const cartIdsKey = items.map((i) => i.id).join(',');
+  const [recommendedProducts, setRecommendedProducts] = useState<any[]>([]);
+
+  useEffect(() => {
+    if (!cartIdsKey) {
+      setRecommendedProducts([]);
+      return;
+    }
+    const controller = new AbortController();
+    const excludeParam = encodeURIComponent(cartIdsKey);
+    fetch(`/api/products/recommended?division=${bagDepartment}&excludeIds=${excludeParam}`, {
+      signal: controller.signal,
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (data && Array.isArray(data.products)) {
+          const inBag = new Set(cartIdsKey.split(','));
+          const filtered = data.products
+            .filter((p: any) => p && !inBag.has(String(p.id)) && Array.isArray(p.images) && p.images.length > 0)
+            .slice(0, 6);
+          setRecommendedProducts(filtered);
+        }
+      })
+      .catch((err) => {
+        if (err?.name !== 'AbortError') console.warn('[Cart] Recommended fetch error:', err);
+      });
+    return () => controller.abort();
+  }, [bagDepartment, cartIdsKey]);
 
   if (items.length === 0) {
     return (
@@ -302,58 +330,56 @@ export default function CartPage() {
             </span>
           </div>
 
-          {/* Cross-sell / "You Might Also Like" Horizontal Scroll Strip */}
-          {crossSellProducts.length > 0 && (
+          {/* Gender-Matched "You May Also Like" Recommendations */}
+          {recommendedProducts.length >= 2 && (
             <div className="pt-6 border-t border-zariGold/20 space-y-4">
               <div className="flex items-center justify-between">
-                <div>
-                  <h3 className="text-base font-serif font-bold text-navy">Complete Your Look</h3>
-                  <p className="text-xs text-charcoal-muted">Frequently bought together with your selection</p>
-                </div>
-                <span className="text-[10px] font-mono uppercase tracking-widest text-zariGold font-bold">
-                  Curated Pairings
+                <h3 className="text-base font-serif font-bold text-navy">You May Also Like</h3>
+                <span className="text-xs text-charcoal-muted">
+                  {bagDepartment === 'kids' ? 'Kids Collection' : 'Women Collection'}
                 </span>
               </div>
 
-              <div className="flex gap-4 overflow-x-auto pb-4 no-scrollbar scroll-smooth">
-                {crossSellProducts.map((prod) => (
-                  <div
-                    key={prod.id}
-                    className="w-40 sm:w-44 shrink-0 rounded-xl border border-zariGold/30 bg-white p-3 shadow-sm hover:shadow-md transition-shadow flex flex-col justify-between"
-                  >
-                    <div className="relative w-full aspect-[3/4] rounded-lg overflow-hidden bg-sand/20 mb-2">
-                      <NextImage
-                        src={getOptimizedImageUrl(prod.images[0], 300)}
-                        alt={prod.name}
-                        fill
-                        sizes="160px"
-                        className="object-cover object-top"
-                      />
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 sm:gap-4">
+                {recommendedProducts.map((prod) => {
+                  const firstImg = getOptimizedImageUrl(prod.images[0], 600);
+                  const firstSize =
+                    Array.isArray(prod.sizes) && prod.sizes.length > 0
+                      ? typeof prod.sizes[0] === 'string'
+                        ? prod.sizes[0]
+                        : prod.sizes[0]?.size || 'Free Size'
+                      : 'Free Size';
+                  return (
+                    <div key={prod.id} className="bg-white flex flex-col justify-between overflow-hidden">
+                      <Link href={`/shop/${prod.slug}`} className="block">
+                        <div className="relative w-full aspect-[3/4] overflow-hidden bg-[#FAF8F5] mb-2">
+                          <PlpCardImage src={firstImg} alt={prod.name} />
+                        </div>
+                        <h4 className="text-xs sm:text-sm font-medium text-navy line-clamp-1">{prod.name}</h4>
+                        <p className="text-xs sm:text-sm font-bold text-[#1C1417] mt-0.5">
+                          ₹{Number(prod.price).toLocaleString('en-IN')}
+                        </p>
+                      </Link>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          addItem({
+                            id: prod.id,
+                            name: prod.name,
+                            slug: prod.slug,
+                            price: prod.price > 10000 ? prod.price : prod.price * 100,
+                            image: prod.images[0] || '',
+                            size: firstSize,
+                          });
+                          toast.success(`Added ${prod.name} to bag!`);
+                        }}
+                        className="mt-2 w-full min-h-[38px] bg-[#FAF6EE] hover:bg-blush/40 text-navy py-1.5 rounded-lg text-xs font-semibold transition-colors flex items-center justify-center gap-1 cursor-pointer"
+                      >
+                        <Plus className="w-3.5 h-3.5 text-zariGold" /> Add to Bag
+                      </button>
                     </div>
-                    <div>
-                      <h4 className="text-xs font-serif font-bold text-navy truncate">{prod.name}</h4>
-                      <p className="text-xs font-sans font-bold text-zariGold mt-0.5">
-                        ₹{(prod.price / 100).toLocaleString('en-IN')}
-                      </p>
-                    </div>
-                    <button
-                      onClick={() => {
-                        addItem({
-                          id: prod.id,
-                          name: prod.name,
-                          slug: prod.slug,
-                          price: prod.price,
-                          image: prod.images[0] || '',
-                          size: prod.sizes[0]?.size || 'Free Size',
-                        });
-                        toast.success(`Added ${prod.name} to bag!`);
-                      }}
-                      className="mt-2.5 w-full bg-ivory hover:bg-blush/40 border border-zariGold/40 text-navy py-1.5 rounded-lg text-[10px] font-bold uppercase tracking-wider transition-colors flex items-center justify-center gap-1"
-                    >
-                      <Plus className="w-3 h-3 text-zariGold" /> Add to Bag
-                    </button>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             </div>
           )}

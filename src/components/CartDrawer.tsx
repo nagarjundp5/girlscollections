@@ -5,7 +5,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useShop } from '@/context/ShopContext';
-import { MOCK_PRODUCTS } from '@/data/shopData';
+import { resolveBagDepartment, isKidsItem } from '@/lib/division';
 import {
   CloseIcon,
   TrashIcon,
@@ -51,30 +51,7 @@ export const CartDrawer: React.FC = () => {
     return `₹${rupees.toLocaleString('en-IN')}`;
   };
 
-  const isKidsProduct = (prod: any) => {
-    const g = String(prod?.gender || prod?.target || '').toLowerCase();
-    const c = String(prod?.category || '').toLowerCase();
-    const n = String(prod?.name || '').toLowerCase();
-    if (g === 'women' || g === 'ladies' || g === 'womens') return false;
-    return (
-      g === 'kids' ||
-      g === 'girls' ||
-      g === 'boys' ||
-      g === 'children' ||
-      c.includes('kid') ||
-      c.includes('girl') ||
-      c.includes('frock') ||
-      c.includes('pattu') ||
-      n.includes('kids') ||
-      n.includes('girls') ||
-      n.includes('frock')
-    );
-  };
-
-  const bagHasKids = cart.some((item) => isKidsProduct(item.product));
-  const bagHasWomen = cart.some((item) => !isKidsProduct(item.product));
-  const bagDivision: 'women' | 'kids' | 'all' =
-    bagHasKids && !bagHasWomen ? 'kids' : bagHasWomen && !bagHasKids ? 'women' : 'all';
+  const bagDivision = resolveBagDepartment(cart.map((item) => item.product));
 
   // Recommended products with 2-tier client cache keyed by bag division
   const [recommendedProducts, setRecommendedProducts] = useState<any[]>(() => {
@@ -202,8 +179,8 @@ export const CartDrawer: React.FC = () => {
   const visibleRecommendations = recommendedProducts
     .filter((p) => {
       if (cartProductKeys.has(String(p.id)) || cartProductKeys.has(String(p.slug))) return false;
-      if (bagDivision === 'women' && isKidsProduct(p)) return false;
-      if (bagDivision === 'kids' && !isKidsProduct(p)) return false;
+      if (bagDivision === 'women' && isKidsItem(p)) return false;
+      if (bagDivision === 'kids' && !isKidsItem(p)) return false;
       return true;
     })
     .slice(0, 4);
@@ -487,7 +464,7 @@ export const CartDrawer: React.FC = () => {
                 )}
 
                 {/* 6. "YOU MAY ALSO LIKE" RECOMMENDATIONS */}
-                {(visibleRecommendations.length > 0 || isLoadingRecommended) && (
+                {(visibleRecommendations.length >= 2 || (isLoadingRecommended && cart.length > 0)) && (
                   <div className="pt-4 border-t border-[#EFE7E2] space-y-3">
                     <div className="flex items-center justify-between">
                       <h3 className="text-xs font-sans font-bold uppercase tracking-[0.14em] text-[#1C1417]">

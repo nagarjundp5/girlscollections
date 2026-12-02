@@ -175,8 +175,10 @@ export default async function ProductDetailPage({ params }: PDPPageProps) {
 
   let relatedProducts: ShopProduct[] = [];
   try {
-    // Use parameterized cached query (card fields only, same category, LIMIT 4)
-    const relatedRaw = await dbService.getRelatedProducts(product.category, product.id, 4);
+    const { resolveItemDepartment } = await import('@/lib/division');
+    const dept = resolveItemDepartment(product);
+    // Use parameterized cached query (card fields only, same department & category, LIMIT 4)
+    const relatedRaw = await dbService.getRelatedProducts(product.category, product.id, 4, dept);
     relatedProducts = (relatedRaw || [])
       .map(formatDbProductToShopProduct)
       .filter((p) => p.id !== product.id);

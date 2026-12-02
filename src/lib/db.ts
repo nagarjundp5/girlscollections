@@ -663,65 +663,102 @@ export const dbService = {
     }
   },
 
-  async getRelatedProducts(category: string, currentProductId: string, limit = 4): Promise<Product[]> {
+  async getRelatedProducts(category: string, currentProductId: string, limit = 4, department?: 'women' | 'kids'): Promise<Product[]> {
     if (typeof window === 'undefined') {
       const { dbHttp } = await import('@/db');
       const schema = await import('@/db/schema');
-      const { sql, eq, and, ne, desc } = await import('drizzle-orm');
+      const { sql, eq, and, ne, desc, inArray, asc } = await import('drizzle-orm');
       const safeLimit = Math.min(8, Math.max(1, limit));
+
+      const divisionFilter =
+        department === 'kids'
+          ? sql`(lower(coalesce(${schema.products.gender}, '')) IN ('kids', 'girls', 'boys', 'children') OR lower(coalesce(${schema.products.category}, '')) LIKE '%kid%' OR lower(coalesce(${schema.products.category}, '')) LIKE '%frock%' OR lower(coalesce(${schema.products.category}, '')) LIKE '%pattu%')`
+          : department === 'women'
+          ? sql`(lower(coalesce(${schema.products.gender}, '')) IN ('women', 'ladies', 'womens') OR (coalesce(${schema.products.gender}, '') = '' AND lower(coalesce(${schema.products.category}, '')) NOT LIKE '%kid%' AND lower(coalesce(${schema.products.category}, '')) NOT LIKE '%girl%' AND lower(coalesce(${schema.products.category}, '')) NOT LIKE '%boy%' AND lower(coalesce(${schema.products.category}, '')) NOT LIKE '%frock%' AND lower(coalesce(${schema.products.category}, '')) NOT LIKE '%pattu%' AND lower(coalesce(${schema.products.name}, '')) NOT LIKE '%kid%' AND lower(coalesce(${schema.products.name}, '')) NOT LIKE '%girl%'))`
+          : undefined;
+
+      const baseConds = [eq(schema.products.is_active, true), ne(schema.products.id, currentProductId)];
+      if (divisionFilter) baseConds.push(divisionFilter);
+
+      const catConds = category ? [...baseConds, eq(schema.products.category, category)] : baseConds;
+
+      const selectFields = {
+        id: schema.products.id,
+        name: schema.products.name,
+        slug: schema.products.slug,
+        price: schema.products.price,
+        compare_price: schema.products.compare_price,
+        category: schema.products.category,
+        gender: schema.products.gender,
+        images: schema.products.images,
+        stock_quantity: schema.products.stock_quantity,
+        created_at: schema.products.created_at,
+      };
+
       const rows = await dbHttp
-        .select({
-          id: schema.products.id,
-          name: schema.products.name,
-          slug: schema.products.slug,
-          price: schema.products.price,
-          compare_price: schema.products.compare_price,
-          category: schema.products.category,
-          gender: schema.products.gender,
-          created_at: schema.products.created_at,
-          image: sql<string>`coalesce(nullif(${schema.products.images}[1], ''), (SELECT pi.image_url FROM product_images pi WHERE pi.product_id = ${schema.products.id} ORDER BY pi.sort_order ASC LIMIT 1), '')`,
-        })
+        .select(selectFields)
         .from(schema.products)
-        .where(
-          category
-            ? and(eq(schema.products.is_active, true), ne(schema.products.id, currentProductId), eq(schema.products.category, category))
-            : and(eq(schema.products.is_active, true), ne(schema.products.id, currentProductId))
-        )
+        .where(and(...catConds))
         .orderBy(desc(schema.products.created_at))
-        .limit(safeLimit);
+        .limit(safeLimit * 2);
 
       const finalRows =
-        rows.length > 0
+        rows.length >= 2
           ? rows
           : await dbHttp
-              .select({
-                id: schema.products.id,
-                name: schema.products.name,
-                slug: schema.products.slug,
-                price: schema.products.price,
-                compare_price: schema.products.compare_price,
-                category: schema.products.category,
-                gender: schema.products.gender,
-                created_at: schema.products.created_at,
-                image: sql<string>`coalesce(nullif(${schema.products.images}[1], ''), (SELECT pi.image_url FROM product_images pi WHERE pi.product_id = ${schema.products.id} ORDER BY pi.sort_order ASC LIMIT 1), '')`,
-              })
+              .select(selectFields)
               .from(schema.products)
-              .where(and(eq(schema.products.is_active, true), ne(schema.products.id, currentProductId)))
+              .where(and(...baseConds))
               .orderBy(desc(schema.products.created_at))
-              .limit(safeLimit);
+              .limit(safeLimit * 2);
 
-      return finalRows.map((r: any) => ({
-        id: r.id,
-        name: r.name,
-        slug: r.slug,
-        price: r.price > 10000 ? Math.round(r.price / 100) : r.price,
-        compare_price: r.compare_price ? (r.compare_price > 10000 ? Math.round(r.compare_price / 100) : r.compare_price) : undefined,
-        category: r.category,
-        gender: r.gender,
-        images: r.image ? [r.image] : [],
-        sizes: [],
-        is_active: true,
-      } as unknown as Product));
+      const missingImgIds = finalRows
+        .filter((r: any) => !Array.isArray(r.images) || r.images.filter(Boolean).length === 0)
+        .map((r: any) => r.id);
+
+      const fallbackImgMap = new Map<string, string[]>();
+      if (missingImgIds.length > 0) {
+        const piRows = await dbHttp
+          .select({ product_id: schema.productImages.product_id, image_url: schema.productImages.image_url })
+          .from(schema.productImages)
+          .where(inArray(schema.productImages.product_id, missingImgIds))
+          .orderBy(asc(schema.productImages.sort_order));
+        for (const pi of piRows) {
+          if (!pi.image_url) continue;
+          const list = fallbackImgMap.get(pi.product_id) || [];
+          if (list.length < 2) {
+            list.push(pi.image_url);
+            fallbackImgMap.set(pi.product_id, list);
+          }
+        }
+      }
+
+      return finalRows
+        .map((r: any) => {
+          const stockMap = r.stock_quantity && typeof r.stock_quantity === 'object' ? r.stock_quantity : {};
+          const stockKeys = Object.keys(stockMap);
+          const inStock = stockKeys.length === 0 || Object.values(stockMap).some((q: any) => Number(q) > 0);
+          if (!inStock) return null;
+
+          const rawImgs = Array.isArray(r.images) ? r.images.filter(Boolean) : [];
+          const finalImgs = rawImgs.length > 0 ? rawImgs.slice(0, 2) : (fallbackImgMap.get(r.id) || []);
+          if (finalImgs.length === 0) return null;
+
+          return {
+            id: r.id,
+            name: r.name,
+            slug: r.slug,
+            price: r.price > 10000 ? Math.round(r.price / 100) : r.price,
+            compare_price: r.compare_price ? (r.compare_price > 10000 ? Math.round(r.compare_price / 100) : r.compare_price) : undefined,
+            category: r.category,
+            gender: r.gender,
+            images: finalImgs,
+            sizes: [],
+            is_active: true,
+          } as unknown as Product;
+        })
+        .filter(Boolean)
+        .slice(0, safeLimit) as Product[];
     }
     // Client-side: fetch slim list via public API
     try {

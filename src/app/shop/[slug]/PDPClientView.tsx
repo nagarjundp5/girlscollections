@@ -159,7 +159,7 @@ export function PDPClientView({ product, relatedProducts }: PDPClientViewProps) 
       </section>
 
       {/* ── Curated Recommendations ── */}
-      {relatedProducts && relatedProducts.length > 0 && (
+      {relatedProducts && relatedProducts.length >= 2 && (
         <section className="border-t border-[var(--line)] bg-white py-12 sm:py-16">
           <div className="max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
             <div className="text-center space-y-2">
