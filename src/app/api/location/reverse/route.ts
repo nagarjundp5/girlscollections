@@ -37,7 +37,7 @@ export async function POST(req: Request) {
     try {
       response = await fetch(nominatimUrl, {
         headers: {
-          'User-Agent': 'TheGirlsCollections-App/1.0 (contact@thegirlscollections.com)',
+          'User-Agent': 'TheGirlsCollections-App/1.0 (thegirlscollections0@gmail.com)',
           Accept: 'application/json',
         },
         signal: controller.signal,

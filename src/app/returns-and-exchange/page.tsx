@@ -4,7 +4,7 @@ import { returnsAndExchange } from '@/content/policies/returnsAndExchange';
 
 export const metadata: Metadata = {
   title: 'Returns & Exchange Policy | The Girls Collections',
-  description: 'Online orders no exchange policy, 7-day return window, unboxing video requirement, and in-store exchange in Gandhi Bazaar.',
+  description: 'Exchange within 7 days of delivery, after a quality check. For returns, please contact us at thegirlscollections0@gmail.com or 74838 48505.',
   alternates: {
     canonical: 'https://thegirlscollections.com/returns-and-exchange',
   },

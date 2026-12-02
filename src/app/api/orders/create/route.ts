@@ -20,7 +20,7 @@ function generateOrderNumber(): string {
 
 import { createOrderSchema } from '@/lib/validations';
 import { normalizeSize } from '@/lib/normalizeSize';
-import { razorpay } from '@/lib/razorpay';
+import { getRazorpayClient, getRazorpayConfig, verifyGuestPhoneToken } from '@/lib/razorpay';
 import { z } from 'zod';
 import { auth } from '@clerk/nextjs/server';
 
@@ -93,15 +93,40 @@ export async function POST(request: Request) {
       }
     }
 
-    if (!finalUserId) {
+    // Check Razorpay production key guard early before reserving stock
+    const rzConfig = getRazorpayConfig();
+    if (rzConfig.isTestInProd) {
       return NextResponse.json(
-        { error: 'Unauthorized: You must be signed in to place an order.' },
-        { status: 401 }
+        { error: 'Payment gateway is not configured for live transactions. Please contact support.' },
+        { status: 500 }
       );
     }
 
+    const body = await request.json();
+    reqBody = body;
+
+    if (!finalUserId) {
+      // Guest checkout: verify inline OTP token from body or cookie
+      const guestCookieToken = rawCookie
+        .split(';')
+        .map(c => c.trim())
+        .find(c => c.startsWith('tgc_guest_phone='))
+        ?.split('=')?.[1];
+      const tokenToCheck = body?.verifiedPhoneToken || guestCookieToken || '';
+      const verifiedGuestPhone = verifyGuestPhoneToken(
+        decodeURIComponent(tokenToCheck),
+        body?.customerInfo?.phone?.trim()
+      );
+      if (!verifiedGuestPhone) {
+        return NextResponse.json(
+          { error: 'Please verify your mobile number via OTP to place your order.' },
+          { status: 401 }
+        );
+      }
+    }
+
     const ip = request.headers.get('x-forwarded-for') || '127.0.0.1';
-    const rateLimitIdentity = finalUserId || sessionToken || ip;
+    const rateLimitIdentity = finalUserId || sessionToken || body?.customerInfo?.phone || ip;
 
     // 1. Rate limit check first
     try {
@@ -121,9 +146,6 @@ export async function POST(request: Request) {
     } catch (rlErr) {
       console.error('Rate limiting service failed (failing open):', rlErr);
     }
-
-    const body = await request.json();
-    reqBody = body;
 
     // 1. Zod input validation
     const validationResult = createOrderSchema.safeParse(body);
@@ -158,22 +180,43 @@ export async function POST(request: Request) {
     }
 
     // 2. Idempotency check
-    const idempotencyIdentity = finalUserId || sessionToken || ip;
+    const clientIdempotencyKey = typeof body?.idempotencyKey === 'string' && body.idempotencyKey.trim()
+      ? body.idempotencyKey.trim().slice(0, 80)
+      : null;
+
+    if (clientIdempotencyKey) {
+      try {
+        const { redis } = await import('@/lib/redis');
+        const cachedOrder = await redis.get<string>(`idem_resp:${clientIdempotencyKey}`);
+        if (cachedOrder) {
+          const parsedCached = typeof cachedOrder === 'string' ? JSON.parse(cachedOrder) : cachedOrder;
+          if (parsedCached?.razorpayOrderId && parsedCached?.orderId) {
+            return NextResponse.json(parsedCached);
+          }
+        }
+      } catch (idemErr) {
+        console.error('Idempotency cache read failed (continuing):', idemErr);
+      }
+    }
+
+    const idempotencyIdentity = finalUserId || sessionToken || body?.customerInfo?.phone || ip;
     let isDuplicateClaim = false;
 
-    try {
-      const { redis } = await import('@/lib/redis');
-      for (const item of items) {
-        const idemKey = `idem:${idempotencyIdentity}:${item.productId}:${item.size}`;
-        const isNewClaim = await redis.set(idemKey, '1', { nx: true, ex: 600 });
-        if (!isNewClaim) {
-          isDuplicateClaim = true;
-          break;
+    if (!clientIdempotencyKey) {
+      try {
+        const { redis } = await import('@/lib/redis');
+        for (const item of items) {
+          const idemKey = `idem:${idempotencyIdentity}:${item.productId}:${item.size}`;
+          const isNewClaim = await redis.set(idemKey, '1', { nx: true, ex: 600 });
+          if (!isNewClaim) {
+            isDuplicateClaim = true;
+            break;
+          }
+          idempotencyKeysToClean.push(idemKey);
         }
-        idempotencyKeysToClean.push(idemKey);
+      } catch (idemErr) {
+        console.error('Idempotency service check failed (failing open):', idemErr);
       }
-    } catch (idemErr) {
-      console.error('Idempotency service check failed (failing open):', idemErr);
     }
 
     if (isDuplicateClaim) {
@@ -694,7 +737,8 @@ export async function POST(request: Request) {
     }
 
     // 6. Check Razorpay availability
-    const isRazorpayConfigured = !!process.env.RAZORPAY_KEY_SECRET && !!razorpay;
+    const razorpay = getRazorpayClient();
+    const isRazorpayConfigured = rzConfig.isConfigured && !!razorpay;
 
     // Pre-generate order UUID
     const orderId = crypto.randomUUID();
@@ -812,13 +856,21 @@ export async function POST(request: Request) {
 
     // 8. Respond immediately to the client
     if (isRazorpayConfigured) {
-      return NextResponse.json({
+      const successPayload = {
         razorpayOrderId: razorpayOrderId,
+        key_id: rzConfig.keyId,
         amount: rzAmount,
         currency: 'INR',
         orderId: orderId,
         orderNumber: orderNumber,
-      });
+      };
+      if (clientIdempotencyKey) {
+        try {
+          const { redis } = await import('@/lib/redis');
+          await redis.set(`idem_resp:${clientIdempotencyKey}`, JSON.stringify(successPayload), { ex: 600 });
+        } catch {}
+      }
+      return NextResponse.json(successPayload);
     }
 
     // 9. Razorpay NOT configured -> Fallback confirmation

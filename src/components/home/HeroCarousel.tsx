@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { ChevronLeft, ChevronRight, ArrowRight } from 'lucide-react';
 import { DivisionPreference } from '@/lib/preference';
 import PreferencePill from './PreferencePill';
+import { KidsHeroVideo } from './KidsHeroVideo';
 import { cl, clBlur } from '@/lib/cloudinary';
 
 // For local /hero/* paths, skip Cloudinary transforms and use the path as-is
@@ -239,6 +240,14 @@ export const HeroCarousel: React.FC<HeroCarouselProps> = ({
             transform: translateY(0);
           }
         }
+        @keyframes heroKenBurns {
+          from {
+            transform: scale(1);
+          }
+          to {
+            transform: scale(1.06);
+          }
+        }
         .animate-hero-eyebrow {
           animation: heroTextFadeUp 600ms cubic-bezier(0.16, 1, 0.3, 1) 0ms both;
         }
@@ -251,11 +260,15 @@ export const HeroCarousel: React.FC<HeroCarouselProps> = ({
         .animate-hero-cta {
           animation: heroTextFadeUp 600ms cubic-bezier(0.16, 1, 0.3, 1) 240ms both;
         }
+        .animate-hero-ken-burns {
+          animation: heroKenBurns 10s ease-out forwards;
+        }
         @media (prefers-reduced-motion: reduce) {
           .animate-hero-eyebrow,
           .animate-hero-headline,
           .animate-hero-subline,
-          .animate-hero-cta {
+          .animate-hero-cta,
+          .animate-hero-ken-burns {
             animation: none !important;
             transform: none !important;
             opacity: 1 !important;
@@ -263,82 +276,98 @@ export const HeroCarousel: React.FC<HeroCarouselProps> = ({
         }
       `}</style>
 
-      {/* Full-bleed clickable slide */}
+      {/* Full-bleed clickable slide stack (keeps Kids video mounted across slide changes) */}
       <Link
         href={currentCtaLink}
         prefetch={true}
         className="absolute inset-0 z-0 block cursor-pointer w-full h-full overflow-hidden"
         aria-label={slide.headline || 'Explore Collection'}
       >
-        <div
-          key={slide.id}
-          style={{ transition: 'opacity 300ms ease' }}
-          className="absolute inset-0 w-full h-full"
-        >
-          {/* Mobile View */}
-          <div className="block sm:hidden absolute inset-0 w-full h-full">
-            <Image
-              src={heroSrc(slide.mobileImage || slide.image, { w: 800, q: 'auto:good' })}
-              alt={slide.headline || 'Hero banner'}
-              fill
-              priority={currentSlide === 0}
-              loading={currentSlide === 0 ? 'eager' : 'lazy'}
-              fetchPriority={currentSlide === 0 ? 'high' : 'low'}
-              placeholder="blur"
-              blurDataURL={heroBlur(slide.mobileImage || slide.image)}
-              className="object-cover"
-              style={{ objectPosition: slide.mobileObjectPosition || 'center' }}
-              sizes="100vw"
-            />
-          </div>
+        {activeSlides.map((s, idx) => {
+          const isCurrent = idx === currentSlide;
+          const isKidsVideoSlide = s.id === 3;
+          return (
+            <div
+              key={s.id}
+              aria-hidden={!isCurrent}
+              className={`absolute inset-0 w-full h-full transition-opacity duration-700 ease-out ${
+                isCurrent ? 'opacity-100 z-[1]' : 'opacity-0 z-0 pointer-events-none'
+              }`}
+            >
+              {/* Mobile View */}
+              <div className="block sm:hidden absolute inset-0 w-full h-full">
+                {isKidsVideoSlide ? (
+                  <KidsHeroVideo
+                    isActive={isCurrent}
+                    alt={s.headline || 'Little Celebrations Kids Collection'}
+                  />
+                ) : (
+                  <Image
+                    src={heroSrc(s.mobileImage || s.image, { w: 800, q: 'auto:good' })}
+                    alt={s.headline || 'Hero banner'}
+                    fill
+                    priority={idx === 0}
+                    loading={idx === 0 ? 'eager' : 'lazy'}
+                    fetchPriority={idx === 0 ? 'high' : 'low'}
+                    placeholder="blur"
+                    blurDataURL={heroBlur(s.mobileImage || s.image)}
+                    className={`object-cover ${isCurrent ? 'animate-hero-ken-burns' : ''}`}
+                    style={{ objectPosition: s.mobileObjectPosition || 'center' }}
+                    sizes="100vw"
+                  />
+                )}
+              </div>
 
-          {/* Desktop View */}
-          <div className="hidden sm:block absolute inset-0 w-full h-full">
-            <Image
-              src={heroSrc(slide.image, { w: 1920, q: 'auto:good' })}
-              alt={slide.headline || 'Hero banner'}
-              fill
-              priority={currentSlide === 0}
-              loading={currentSlide === 0 ? 'eager' : 'lazy'}
-              fetchPriority={currentSlide === 0 ? 'high' : 'low'}
-              placeholder="blur"
-              blurDataURL={heroBlur(slide.image)}
-              className="object-cover"
-              style={{ objectPosition: slide.objectPosition || 'center' }}
-              sizes="100vw"
-            />
-          </div>
-        </div>
+              {/* Desktop View (images & content preserved) */}
+              <div className="hidden sm:block absolute inset-0 w-full h-full">
+                <Image
+                  src={heroSrc(s.image, { w: 1920, q: 'auto:good' })}
+                  alt={s.headline || 'Hero banner'}
+                  fill
+                  priority={idx === 0}
+                  loading={idx === 0 ? 'eager' : 'lazy'}
+                  fetchPriority={idx === 0 ? 'high' : 'low'}
+                  placeholder="blur"
+                  blurDataURL={heroBlur(s.image)}
+                  className={`object-cover ${isCurrent ? 'animate-hero-ken-burns' : ''}`}
+                  style={{ objectPosition: s.objectPosition || 'center' }}
+                  sizes="100vw"
+                />
+              </div>
+            </div>
+          );
+        })}
 
-        {/* Luxury Text Overlay */}
+        {/* Luxury Text Overlay with Soft Dark-Plum Gradient Scrim */}
         <div
           key={`overlay-${slide.id}-${currentSlide}`}
           className="absolute inset-0 z-10 pointer-events-none flex flex-col justify-end sm:justify-center"
         >
-          {/* Soft ivory-to-transparent scrim: keeps photos bright, ensures WCAG AA contrast */}
+          {/* Mobile dark-plum scrim at bottom: keeps model faces clear at top, ensures crisp text contrast */}
           <div
             className="sm:hidden absolute inset-0 pointer-events-none"
             style={{
               background:
-                'linear-gradient(to top, rgba(249, 246, 241, 0.94) 0%, rgba(249, 246, 241, 0.75) 28%, rgba(249, 246, 241, 0.25) 55%, transparent 75%)',
+                'linear-gradient(to top, rgba(26, 7, 20, 0.94) 0%, rgba(42, 14, 34, 0.74) 34%, rgba(58, 21, 48, 0.24) 58%, transparent 80%)',
             }}
           />
+          {/* Desktop dark-plum scrim on left: refined boutique readability */}
           <div
             className="hidden sm:block absolute inset-0 pointer-events-none"
             style={{
               background:
-                'linear-gradient(to right, rgba(249, 246, 241, 0.88) 0%, rgba(249, 246, 241, 0.72) 25%, rgba(249, 246, 241, 0.30) 45%, transparent 65%)',
+                'linear-gradient(to right, rgba(26, 7, 20, 0.88) 0%, rgba(42, 14, 34, 0.64) 34%, rgba(58, 21, 48, 0.22) 56%, transparent 74%)',
             }}
           />
 
           {/* Text Content Container: aligned with header logo padding */}
-          <div className="relative z-10 max-w-[1440px] mx-auto w-full px-4 sm:px-8 lg:px-12 pb-20 sm:pb-0">
-            <div className="max-w-[480px] flex flex-col items-start text-left">
-              {/* Eyebrow */}
+          <div className="relative z-10 max-w-[1440px] mx-auto w-full px-5 sm:px-8 lg:px-12 pb-20 sm:pb-0">
+            <div className="max-w-[500px] flex flex-col items-start text-left">
+              {/* Eyebrow with thin gold line detail */}
               {slide.eyebrow && (
                 <div className="animate-hero-eyebrow flex items-center mb-2.5 sm:mb-3.5">
-                  <span className="w-10 h-[1.5px] bg-[#B8903A] mr-3 shrink-0" aria-hidden="true" />
-                  <span className="font-sans uppercase text-[12px] sm:text-[13px] tracking-[0.3em] text-[#B8903A] font-semibold">
+                  <span className="w-8 sm:w-10 h-[1px] bg-[#C5A059] mr-3 shrink-0" aria-hidden="true" />
+                  <span className="font-sans uppercase text-[11px] sm:text-[12px] tracking-[0.28em] text-[#E5C17B] font-semibold">
                     {slide.eyebrow}
                   </span>
                 </div>
@@ -346,21 +375,22 @@ export const HeroCarousel: React.FC<HeroCarouselProps> = ({
 
               {/* Headline */}
               {slide.headline && (
-                <h2 className="animate-hero-headline font-serif font-medium text-[#3A1530] text-[34px] sm:text-[clamp(44px,4.6vw,76px)] leading-[1.05] tracking-tight mb-2.5 sm:mb-4">
+                <h2 className="animate-hero-headline font-serif font-medium text-[#FDFBF7] text-[30px] sm:text-[clamp(40px,4.2vw,66px)] leading-[1.15] sm:leading-[1.12] tracking-tight mb-2.5 sm:mb-4 drop-shadow-xs">
                   {renderHeadline(slide.headline)}
                 </h2>
               )}
 
-              {/* Subline */}
+              {/* Subline (16px minimum) */}
               {slide.subline && (
-                <p className="animate-hero-subline font-sans text-[15px] sm:text-[16px] text-[#5A4552] tracking-[0.02em] leading-relaxed max-w-[440px] line-clamp-2 mb-5 sm:mb-7">
+                <p className="animate-hero-subline font-sans text-[16px] sm:text-[17px] text-[#F5EFE6]/90 tracking-[0.015em] leading-relaxed max-w-[440px] line-clamp-2 mb-5 sm:mb-7">
                   {slide.subline}
                 </p>
               )}
 
-              {/* CTA Button: Solid deep plum #3A1530 with ivory text & sliding gold arrow */}
-              <div className="animate-hero-cta">
-                <span className="pointer-events-auto inline-flex items-center justify-center gap-2.5 py-3.5 px-8 sm:py-4 sm:px-9 bg-[#3A1530] text-[#FDFBF7] font-sans text-[12px] sm:text-[13px] font-semibold tracking-[0.22em] uppercase rounded-full shadow-[0_4px_16px_rgba(58,21,48,0.22)] hover:bg-[#4E1C41] hover:shadow-[0_6px_22px_rgba(58,21,48,0.32)] transition-all duration-300 min-h-[48px] group">
+              {/* Thin gold accent rule + CTA Button */}
+              <div className="animate-hero-cta flex flex-col items-start gap-4">
+                <span className="w-12 h-[1px] bg-[#C5A059]/60" aria-hidden="true" />
+                <span className="pointer-events-auto inline-flex items-center justify-center gap-2.5 py-3.5 px-8 sm:py-4 sm:px-9 bg-[#FDFBF7] text-[#3A1530] border border-[#C5A059]/50 font-sans text-[12px] sm:text-[13px] font-semibold tracking-[0.22em] uppercase rounded-full shadow-[0_4px_18px_rgba(0,0,0,0.28)] hover:bg-[#F5EFE6] hover:border-[#C5A059] transition-all duration-300 min-h-[48px] group">
                   <span>SHOP NOW</span>
                   <ArrowRight className="w-4 h-4 text-[#B8903A] transition-transform duration-300 group-hover:translate-x-1.5" />
                 </span>
@@ -370,9 +400,9 @@ export const HeroCarousel: React.FC<HeroCarouselProps> = ({
         </div>
       </Link>
 
-      {/* Prev/Next Navigation Arrows: Available on BOTH Mobile & Desktop (44px min touch target) */}
+      {/* Desktop-only Navigation Arrows in bottom-right corner (hidden on mobile; never covers text) */}
       {activeSlides.length > 1 && (
-        <div className="absolute inset-y-0 left-0 right-0 z-20 pointer-events-none flex items-center justify-between px-3 sm:px-6">
+        <div className="hidden sm:flex items-center gap-2.5 absolute bottom-8 right-8 z-20 pointer-events-none">
           <button
             type="button"
             onClick={(e) => {
@@ -380,10 +410,10 @@ export const HeroCarousel: React.FC<HeroCarouselProps> = ({
               e.stopPropagation();
               handlePrev();
             }}
-            className="pointer-events-auto w-11 h-11 min-w-[44px] min-h-[44px] rounded-full bg-white/80 hover:bg-white text-[#1C1417] backdrop-blur-xs shadow-md transition-all flex items-center justify-center cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#1C1417]"
+            className="pointer-events-auto w-11 h-11 min-w-[44px] min-h-[44px] rounded-full bg-[#3A1530]/70 hover:bg-[#3A1530] text-[#FDFBF7] border border-[#C5A059]/50 backdrop-blur-xs shadow-md transition-all flex items-center justify-center cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#C5A059]"
             aria-label="Previous slide"
           >
-            <ChevronLeft className="w-5 h-5 stroke-[2]" />
+            <ChevronLeft className="w-5 h-5 stroke-[1.75]" />
           </button>
 
           <button
@@ -393,10 +423,10 @@ export const HeroCarousel: React.FC<HeroCarouselProps> = ({
               e.stopPropagation();
               handleNext();
             }}
-            className="pointer-events-auto w-11 h-11 min-w-[44px] min-h-[44px] rounded-full bg-white/80 hover:bg-white text-[#1C1417] backdrop-blur-xs shadow-md transition-all flex items-center justify-center cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#1C1417]"
+            className="pointer-events-auto w-11 h-11 min-w-[44px] min-h-[44px] rounded-full bg-[#3A1530]/70 hover:bg-[#3A1530] text-[#FDFBF7] border border-[#C5A059]/50 backdrop-blur-xs shadow-md transition-all flex items-center justify-center cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#C5A059]"
             aria-label="Next slide"
           >
-            <ChevronRight className="w-5 h-5 stroke-[2]" />
+            <ChevronRight className="w-5 h-5 stroke-[1.75]" />
           </button>
         </div>
       )}

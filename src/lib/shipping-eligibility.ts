@@ -129,7 +129,7 @@ export async function checkDeliveryEligibility(pincode: string): Promise<Eligibi
           points: [
             {
               address: pickupAddr,
-              contact_person: { phone: '919844371705' },
+              contact_person: { phone: '917483848505' },
             },
             {
               address: `Bengaluru, Karnataka - ${cleanPincode}`,

@@ -22,7 +22,7 @@ export default function MobileBottomNav() {
     setPendingTab(null);
   }, [pathname]);
 
-  const isExcluded = pathname?.startsWith('/admin');
+  const isExcluded = pathname?.startsWith('/admin') || pathname === '/checkout' || pathname?.startsWith('/checkout/');
 
   // Detect scroll direction for hide/show behavior (220ms ease)
   useEffect(() => {

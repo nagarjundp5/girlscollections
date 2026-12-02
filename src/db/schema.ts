@@ -152,6 +152,7 @@ export const orders = pgTable('orders', {
   shipping_address: jsonb('shipping_address').$type<{
     line1: string;
     line2?: string;
+    landmark?: string;
     city: string;
     state: string;
     pincode: string;
@@ -353,6 +354,7 @@ export const addresses = pgTable('addresses', {
   phone: text('phone').notNull(),
   line1: text('line1').notNull(),
   line2: text('line2'),
+  landmark: text('landmark'),
   city: text('city').notNull(),
   state: text('state').notNull(),
   pincode: text('pincode').notNull(),

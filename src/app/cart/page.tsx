@@ -13,6 +13,7 @@ import { StoreSettings } from '@/types';
 import { MOCK_PRODUCTS } from '@/data/shopData';
 import { ButterflyMotif } from '@/components/ui/Motifs';
 import { siteConfig } from '@/lib/siteConfig';
+import { buildWhatsAppUrl } from '@/config/site';
 import { formatSizeLabel } from '@/lib/formatSizeLabel';
 import { haptic } from '@/lib/haptics';
 import ImportantOrderTerms from '@/components/ImportantOrderTerms';
@@ -285,7 +286,13 @@ export default function CartPage() {
             <span className="text-xs text-charcoal-muted font-medium">
               Need help? WhatsApp us at{' '}
               <a
-                href={siteConfig.whatsappLink}
+                href={buildWhatsAppUrl(
+                  items.length > 0
+                    ? `Hi The Girls Collections! I need help with my cart:\n${items
+                        .map((i) => `• ${i.name} (${formatSizeLabel(i.size)}) x${i.quantity}`)
+                        .join('\n')}\nTotal: ₹${Math.round(Math.max(0, subtotal - discountAmount + shippingCharge) / 100).toLocaleString('en-IN')}`
+                    : "Hi The Girls Collections! I need help with my shopping bag."
+                )}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="underline font-bold text-navy hover:text-zariGold transition-colors"
@@ -444,6 +451,7 @@ export default function CartPage() {
             {/* Checkout CTA */}
             <Link
               href="/checkout"
+              scroll={true}
               onClick={() => haptic('success')}
               className="w-full min-h-[48px] bg-[var(--cta)] hover:bg-[var(--cta-hover)] text-white text-center py-3.5 rounded-[12px] font-bold uppercase tracking-[0.14em] text-sm transition-transform active:scale-[0.96] flex items-center justify-center gap-2 group"
             >
@@ -459,7 +467,7 @@ export default function CartPage() {
               </div>
               <div className="flex items-center gap-1.5">
                 <RotateCcw className="w-3.5 h-3.5 text-zariGold shrink-0" />
-                <span>Easy 7-day returns</span>
+                <span>7 days exchange</span>
               </div>
               <div className="flex items-center gap-1.5">
                 <ShieldCheck className="w-3.5 h-3.5 text-zariGold shrink-0" />
@@ -533,6 +541,7 @@ export default function CartPage() {
         </div>
         <Link
           href="/checkout"
+          scroll={true}
           onClick={() => haptic('success')}
           className="flex-1 min-h-[48px] bg-[var(--cta)] hover:bg-[var(--cta-hover)] text-white rounded-[12px] font-bold uppercase tracking-[0.12em] text-sm flex items-center justify-center gap-2 transition-transform active:scale-[0.96]"
         >

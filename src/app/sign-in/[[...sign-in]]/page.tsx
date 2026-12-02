@@ -1,32 +1,62 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { Suspense, useEffect, useState } from 'react';
 import { SignIn } from '@clerk/nextjs';
+import { useSearchParams } from 'next/navigation';
 import { PushConsentCheckbox } from '@/components/PushConsentCheckbox';
 
-export default function SignInPage() {
+function sanitizeReturnTo(raw: string | null): string {
+  if (!raw) return '/';
+  const trimmed = raw.trim();
+  if (!trimmed.startsWith('/') || trimmed.startsWith('//')) return '/';
+  return trimmed;
+}
+
+function SignInInner() {
+  const searchParams = useSearchParams();
   const [pushOptIn, setPushOptIn] = useState(true);
+  const returnTo = sanitizeReturnTo(
+    searchParams.get('returnTo') || searchParams.get('redirect_url')
+  );
+
+  useEffect(() => {
+    if (returnTo && returnTo !== '/') {
+      try {
+        sessionStorage.setItem('tgc_auth_return_to', returnTo);
+      } catch {}
+    }
+  }, [returnTo]);
 
   const handleContainerClick = (e: React.MouseEvent<HTMLDivElement>) => {
     const target = e.target as HTMLElement;
     const btn = target.closest('button');
     if (btn && typeof window !== 'undefined') {
-      // Persist consent non-blocking; AuthContext registers push AFTER sign-in completes
       try {
         localStorage.setItem('tgc_push_consent', pushOptIn ? '1' : '0');
       } catch {}
     }
   };
 
+  const signUpHref =
+    returnTo !== '/' ? `/sign-up?returnTo=${encodeURIComponent(returnTo)}` : '/sign-up';
+
   return (
     <div
       onClickCapture={handleContainerClick}
       className="flex min-h-screen flex-col items-center justify-center bg-[#FBF8F4] py-12 px-4 sm:px-6 lg:px-8 gap-4"
     >
-      <SignIn signUpUrl="/sign-up" forceRedirectUrl="/" />
+      <SignIn signUpUrl={signUpHref} forceRedirectUrl={returnTo} />
       <div className="w-full max-w-[400px]">
         <PushConsentCheckbox checked={pushOptIn} onChange={setPushOptIn} />
       </div>
     </div>
+  );
+}
+
+export default function SignInPage() {
+  return (
+    <Suspense fallback={<div className="min-h-screen bg-[#FBF8F4]" />}>
+      <SignInInner />
+    </Suspense>
   );
 }

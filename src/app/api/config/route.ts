@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { SHOP_TEL_LINK } from '@/config/site';
 import { db } from '@/db';
 import * as schema from '@/db/schema';
 
@@ -29,9 +30,10 @@ export async function GET() {
       if (row.key === 'borzo_pickup_address') borzoPickupAddress = row.value;
     });
 
-    const razorpayKeyId = process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID || '';
-    const hasSecret = !!process.env.RAZORPAY_KEY_SECRET && !process.env.RAZORPAY_KEY_SECRET.includes('placeholder');
-    const razorpayActive = !!razorpayKeyId && !razorpayKeyId.includes('placeholder') && hasSecret;
+    const { getRazorpayConfig } = await import('@/lib/razorpay');
+    const rzConfig = getRazorpayConfig();
+    const razorpayActive = rzConfig.isConfigured;
+    const razorpayKeyId = rzConfig.isConfigured ? rzConfig.keyId : '';
 
     return NextResponse.json({
       razorpayActive,
@@ -39,7 +41,7 @@ export async function GET() {
       freeShippingThreshold: 0, // Free Shipping Sale (₹0)
       defaultShippingCharge: 0, // Free Shipping Sale (₹0)
       codFee: 0,                // Free Shipping Sale (₹0)
-      whatsappNumber: '+919844371705',
+      whatsappNumber: SHOP_TEL_LINK,
       blrPincodeRanges,
       borzoSurcharge,
       borzoFreeThreshold,

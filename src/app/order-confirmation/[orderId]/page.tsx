@@ -8,6 +8,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { cookies } from 'next/headers';
 import { verifyToken } from '@/lib/jwt';
+import { verifyGuestPhoneToken } from '@/lib/razorpay';
 import LiveOrderTracker from '@/components/order/LiveOrderTracker';
 import { MapPin, CreditCard, ShoppingBag } from 'lucide-react';
 import { siteConfig } from '@/lib/siteConfig';
@@ -24,6 +25,8 @@ export default async function OrderConfirmationPage({ params }: { params: { orde
   let userId: string | null = null;
   const cookieStore = cookies();
   const sessionToken = cookieStore.get('tgc_session')?.value;
+  const guestOrderCookie = cookieStore.get('tgc_guest_order')?.value;
+  const verifiedGuestOrderId = guestOrderCookie ? verifyGuestPhoneToken(guestOrderCookie, params.orderId) : null;
 
   if (sessionToken) {
     const payload = await verifyToken(sessionToken);
@@ -43,8 +46,8 @@ export default async function OrderConfirmationPage({ params }: { params: { orde
     }
   }
 
-  if (!userId) {
-    redirect(`/sign-in?redirect_url=/order-confirmation/${params.orderId}`);
+  if (!userId && !verifiedGuestOrderId) {
+    redirect(`/sign-in?returnTo=/order-confirmation/${params.orderId}`);
   }
 
   // UUID validation
@@ -94,7 +97,12 @@ export default async function OrderConfirmationPage({ params }: { params: { orde
   }
 
   // IDOR check
-  if (!order || (order.user_id && order.user_id !== userId)) {
+  if (!order) {
+    notFound();
+  }
+  if (order.user_id) {
+    if (order.user_id !== userId) notFound();
+  } else if (!verifiedGuestOrderId && !userId) {
     notFound();
   }
 
@@ -207,6 +215,7 @@ export default async function OrderConfirmationPage({ params }: { params: { orde
               <p className="font-bold text-[#1C1417] text-sm">{order.customer_name}</p>
               <p>{address?.line1}</p>
               {address?.line2 && <p>{address?.line2}</p>}
+              {address?.landmark && <p>Landmark: {address.landmark}</p>}
               <p>{address?.city}, {address?.state} - {address?.pincode}</p>
               <p className="pt-1 text-gray-500">Phone: {order.customer_phone}</p>
             </div>

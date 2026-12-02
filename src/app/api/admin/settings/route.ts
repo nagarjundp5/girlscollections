@@ -2,12 +2,13 @@ import { NextResponse } from 'next/server';
 import { db } from '@/db';
 import * as schema from '@/db/schema';
 import { requireAdmin } from '@/lib/auth/admin';
+import { SHOP_PHONE_DISPLAY } from '@/config/site';
 
 export const dynamic = 'force-dynamic';
 
 const DEFAULT_SETTINGS = {
   store_name: 'The Girls Collections',
-  contact_number: '+91 9844371705',
+  contact_number: `+91 ${SHOP_PHONE_DISPLAY}`,
   instagram_handle: '@thegirlscollections',
   free_shipping_threshold: 199900, // paise (₹1999)
   default_shipping_charge: 9900,  // paise (₹99)

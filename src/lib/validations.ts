@@ -47,6 +47,7 @@ export const createOrderSchema = z.object({
     address: z.object({
       line1: z.string().trim().max(200).optional().nullable(),
       line2: z.string().trim().optional().nullable(),
+      landmark: z.string().trim().max(200).optional().nullable(),
       city: z.string().trim().max(100).optional().nullable(),
       state: z.string().trim().max(100).optional().nullable(),
       pincode: z.string().trim().optional().nullable(),

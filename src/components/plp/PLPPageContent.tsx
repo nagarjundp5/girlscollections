@@ -71,14 +71,23 @@ export const PLPPageContent: React.FC<PLPPageContentProps> = ({
   const [hasMore, setHasMore] = useState<boolean>(initialHasMore ?? false);
   const [isLoadingMore, setIsLoadingMore] = useState(false);
 
+  const priceBounds = useMemo(
+    () => initialData?.priceBounds || { min: 500, max: 35000 },
+    [initialData?.priceBounds]
+  );
+
   // Sync state on server re-render (e.g. filter or sort navigation)
   useEffect(() => {
-    if (initialProducts) {
+    if (initialData?.products) {
+      setProducts(initialData.products);
+      setNextCursor(initialNextCursor || null);
+      setHasMore(initialData.hasMore ?? false);
+    } else if (initialProducts) {
       setProducts(initialProducts);
       setNextCursor(initialNextCursor || null);
       setHasMore(initialHasMore ?? false);
     }
-  }, [initialProducts, initialNextCursor, initialHasMore]);
+  }, [initialData, initialProducts, initialNextCursor, initialHasMore]);
 
   // Parse filters from URL
   const currentFilters: DraftFilters = useMemo(() => {
@@ -120,8 +129,8 @@ export const PLPPageContent: React.FC<PLPPageContentProps> = ({
     return {
       target: targets,
       categories,
-      minPrice: minPriceParam ? Number(minPriceParam) : 500,
-      maxPrice: maxPriceParam ? Number(maxPriceParam) : 35000,
+      minPrice: minPriceParam ? Number(minPriceParam) : priceBounds.min,
+      maxPrice: maxPriceParam ? Number(maxPriceParam) : priceBounds.max,
       sizes: sizesParam ? sizesParam.split(',').filter(Boolean) : [],
       colours: coloursParam ? coloursParam.split(',').filter(Boolean) : [],
       fabrics: fabricsParam ? fabricsParam.split(',').filter(Boolean) : [],
@@ -129,7 +138,7 @@ export const PLPPageContent: React.FC<PLPPageContentProps> = ({
       discount: discParam ? Number(discParam) : 0,
       inStockOnly: inStockParam === 'true',
     };
-  }, [searchParams, initialOccasion]);
+  }, [searchParams, initialOccasion, priceBounds.min, priceBounds.max]);
 
   const currentSort = searchParams.get('sort') || 'featured';
 
@@ -184,8 +193,8 @@ export const PLPPageContent: React.FC<PLPPageContentProps> = ({
       if (newFilters.colours.length > 0) params.set('colours', newFilters.colours.join(','));
       if (newFilters.fabrics.length > 0) params.set('fabrics', newFilters.fabrics.join(','));
       if (newFilters.occasions.length > 0) params.set('occasions', newFilters.occasions.join(','));
-      if (newFilters.minPrice > 500) params.set('minPrice', String(newFilters.minPrice));
-      if (newFilters.maxPrice < 35000) params.set('maxPrice', String(newFilters.maxPrice));
+      if (newFilters.minPrice > priceBounds.min) params.set('minPrice', String(newFilters.minPrice));
+      if (newFilters.maxPrice < priceBounds.max) params.set('maxPrice', String(newFilters.maxPrice));
       if (newFilters.discount > 0) params.set('discount', String(newFilters.discount));
       if (newFilters.inStockOnly) params.set('inStock', 'true');
       if (currentSort) params.set('sort', currentSort);
@@ -202,8 +211,8 @@ export const PLPPageContent: React.FC<PLPPageContentProps> = ({
     } else if (key === 'inStockOnly') {
       updated.inStockOnly = false;
     } else if (key === 'minPrice' || key === 'maxPrice') {
-      updated.minPrice = 500;
-      updated.maxPrice = 35000;
+      updated.minPrice = priceBounds.min;
+      updated.maxPrice = priceBounds.max;
     } else if (value && Array.isArray(updated[key])) {
       (updated[key] as string[]) = (updated[key] as string[]).filter((x) => x !== value);
     }
@@ -212,7 +221,11 @@ export const PLPPageContent: React.FC<PLPPageContentProps> = ({
 
   // Clear all filters
   const handleClearAllFilters = () => {
-    handleApplyFilters(EMPTY_DRAFT_FILTERS);
+    handleApplyFilters({
+      ...EMPTY_DRAFT_FILTERS,
+      minPrice: priceBounds.min,
+      maxPrice: priceBounds.max,
+    });
   };
 
   // Select Sort (SQL sorts server-side)
@@ -270,9 +283,9 @@ export const PLPPageContent: React.FC<PLPPageContentProps> = ({
       currentFilters.occasions.length +
       (currentFilters.discount > 0 ? 1 : 0) +
       (currentFilters.inStockOnly ? 1 : 0) +
-      (currentFilters.minPrice > 500 || currentFilters.maxPrice < 35000 ? 1 : 0)
+      (currentFilters.minPrice > priceBounds.min || currentFilters.maxPrice < priceBounds.max ? 1 : 0)
     );
-  }, [currentFilters]);
+  }, [currentFilters, priceBounds.min, priceBounds.max]);
 
   const currentSortLabel = SORT_OPTIONS.find((s) => s.value === currentSort)?.label;
 
@@ -349,6 +362,7 @@ export const PLPPageContent: React.FC<PLPPageContentProps> = ({
           appliedFilters={currentFilters}
           onApply={handleApplyFilters}
           facetCounts={computedFacets}
+          priceBounds={priceBounds}
           totalCount={totalCount}
         />
       )}

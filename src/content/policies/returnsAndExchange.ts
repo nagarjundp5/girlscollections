@@ -7,7 +7,7 @@ export const returnsAndExchange: PolicyDocument = {
   subtitle: 'Clear, step-by-step guidelines for returns, exchanges & refunds',
   lastUpdated: 'November 26, 2026',
   intro: [
-    `We want you to love every outfit from The Girls Collections. Please read our simple return and exchange rules below before ordering.`,
+    `Exchange within ${siteConfig.returnWindowDays} days of delivery, after a quality check. For returns, please contact us at ${siteConfig.email} or ${siteConfig.phone}.`,
   ],
   clauses: [
     {
@@ -33,9 +33,9 @@ export const returnsAndExchange: PolicyDocument = {
     {
       id: 'return-window',
       number: '3',
-      title: `${siteConfig.returnWindowDays}-Day Return Window`,
+      title: `${siteConfig.returnWindowDays}-Day Exchange Window`,
       paragraphs: [
-        `You must contact us within ${siteConfig.returnWindowDays} days from the date of delivery.`,
+        `Exchange within ${siteConfig.returnWindowDays} days of delivery, after a quality check. For returns, please contact us at ${siteConfig.email} or ${siteConfig.phone}.`,
         `Requests sent after ${siteConfig.returnWindowDays} days from delivery cannot be accepted.`,
       ],
     },

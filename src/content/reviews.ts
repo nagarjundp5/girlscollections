@@ -101,7 +101,8 @@ export const googleReviews: GoogleReview[] = [
   },
 ];
 
-export const GOOGLE_MAPS_REVIEWS_URL =
-  'https://www.google.com/maps/search/?api=1&query=The+Girls+Collections+Gandhi+Bazaar';
+import { GOOGLE_REVIEWS_URL } from '@/config/site';
+
+export { GOOGLE_REVIEWS_URL as GOOGLE_MAPS_REVIEWS_URL };
 
 export default googleReviews;

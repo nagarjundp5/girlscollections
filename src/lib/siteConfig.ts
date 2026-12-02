@@ -1,3 +1,12 @@
+import {
+  SHOP_WHATSAPP,
+  SHOP_PHONE_DISPLAY,
+  SHOP_TEL_LINK,
+  GOOGLE_MAPS_DIRECTIONS_URL,
+  GOOGLE_REVIEWS_URL,
+  buildWhatsAppUrl,
+} from '@/config/site';
+
 export interface SiteConfig {
   email: string;
   phone: string;
@@ -6,6 +15,7 @@ export interface SiteConfig {
   whatsappNumber: string;
   address: string;
   mapsLink: string;
+  reviewsLink: string;
   legalName: string;
   codAdvance: number;
   returnWindowDays: number;
@@ -18,15 +28,15 @@ export interface SiteConfig {
 }
 
 export const siteConfig: SiteConfig = {
-  email: "thegirlscollections01@gmail.com",
-  phone: "98443 71705",
-  telLink: "+919844371705",
-  whatsappLink: "https://wa.me/919844371705",
-  whatsappNumber: "919844371705",
+  email: "thegirlscollections0@gmail.com",
+  phone: SHOP_PHONE_DISPLAY,
+  telLink: SHOP_TEL_LINK,
+  whatsappLink: buildWhatsAppUrl(),
+  whatsappNumber: SHOP_WHATSAPP,
   address:
     "North Hanuman Temple, 3, NAT Street, DV Gundappa Rd, Gandhi Bazaar, Basavanagudi, Bengaluru, Karnataka 560004",
-  mapsLink:
-    "https://www.google.com/maps/search/?api=1&query=North+Hanuman+Temple%2C+3%2C+NAT+Street%2C+DV+Gundappa+Rd%2C+Gandhi+Bazaar%2C+Basavanagudi%2C+Bengaluru%2C+Karnataka+560004",
+  mapsLink: GOOGLE_MAPS_DIRECTIONS_URL,
+  reviewsLink: GOOGLE_REVIEWS_URL,
   legalName: "The Girls Collections",
   codAdvance: 200,
   returnWindowDays: 7,

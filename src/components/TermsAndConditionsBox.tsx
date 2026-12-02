@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import { ShieldCheck, FileText, ChevronDown, Check, Truck, RefreshCw, Lock, Sparkles, ExternalLink, X } from 'lucide-react';
 import Link from 'next/link';
+import { siteConfig } from '@/lib/siteConfig';
 
 interface TermsAndConditionsBoxProps {
   accepted: boolean;
@@ -21,14 +22,14 @@ const HIGHLIGHTS = [
   {
     id: 'returns',
     icon: RefreshCw,
-    title: '7-Day Return Policy (No Online Exchange)',
-    desc: 'Returns accepted within 7 days of delivery for unworn items with tags. Online orders have no exchange; returns only. In-store exchanges available in Gandhi Bazaar.',
+    title: '7-Day Exchange Policy',
+    desc: `Exchange within 7 days of delivery, after a quality check. For returns, please contact us at ${siteConfig.email} or ${siteConfig.phone}.`,
   },
   {
     id: 'security',
     icon: Lock,
-    title: '100% Encrypted Transactions',
-    desc: 'All credit cards, UPI, net banking, and Cash on Delivery payments are processed through tokenized, PCI-DSS compliant gateways.',
+    title: 'Secure Payments',
+    desc: 'All UPI, cards, net banking, and Cash on Delivery payments are processed securely through Razorpay.',
   },
   {
     id: 'privacy',

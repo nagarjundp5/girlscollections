@@ -91,7 +91,7 @@ export async function POST(
               {
                 address: borzoPickupAddress,
                 contact_person: {
-                  phone: '919844371705',
+                  phone: '917483848505',
                   name: 'The Girls Collections Dispatch Desk'
                 }
               },

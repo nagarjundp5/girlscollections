@@ -8,7 +8,7 @@ import * as schema from '@/db/schema';
 import { eq } from 'drizzle-orm';
 import { verifyPaymentSchema } from '@/lib/validations';
 import { auth } from '@clerk/nextjs/server';
-import { razorpay } from '@/lib/razorpay';
+import { getRazorpayClient, getRazorpayConfig, signGuestPhoneToken } from '@/lib/razorpay';
 import { verifyToken } from '@/lib/jwt';
 import { sendRefundEmail, sendOrderSuccessEmail, sendDepositConfirmationEmail } from '@/lib/email';
 import { firestoreService } from '@/lib/firestore';
@@ -49,12 +49,7 @@ export async function POST(request: Request) {
       }
     }
 
-    if (!finalUserId) {
-      return NextResponse.json(
-        { error: 'Unauthorized: You must be signed in to verify payment.' },
-        { status: 401 }
-      );
-    }
+    // Guest orders are allowed; ownership is checked against checkout.user_id below.
 
     try {
       const { buyAttemptLimiter } = await import('@/lib/buy-limiter');
@@ -98,7 +93,7 @@ export async function POST(request: Request) {
     }
 
     // Ownership check (IDOR prevention)
-    if (checkout.user_id && finalUserId && checkout.user_id !== finalUserId) {
+    if (checkout.user_id && checkout.user_id !== finalUserId) {
       return NextResponse.json({ error: 'Unauthorized: Order does not belong to current user' }, { status: 403 });
     }
 
@@ -119,8 +114,13 @@ export async function POST(request: Request) {
     }
 
     // 4. Verify Razorpay Signature
-    const isMockOrder = razorpay_order_id.startsWith('order_mock_');
-    const secret = process.env.RAZORPAY_KEY_SECRET;
+    const rzConfig = getRazorpayConfig();
+    if (rzConfig.isTestInProd) {
+      return NextResponse.json({ error: 'Gateway configuration error' }, { status: 500 });
+    }
+    const razorpay = getRazorpayClient();
+    const isMockOrder = razorpay_order_id.startsWith('order_mock_') && process.env.NODE_ENV !== 'production';
+    const secret = rzConfig.keySecret;
     let paymentAmountVerified = true;
 
     if (!isMockOrder) {
@@ -286,11 +286,23 @@ export async function POST(request: Request) {
       }).catch((err) => console.error('Failed to send order success email:', err));
     }
 
-    return NextResponse.json({
+    const response = NextResponse.json({
       success: true,
       orderNumber: confirmedOrder.order_number,
       orderId: confirmedOrder.id,
     });
+
+    if (!finalUserId) {
+      response.cookies.set('tgc_guest_order', signGuestPhoneToken(confirmedOrder.id), {
+        httpOnly: true,
+        secure: process.env.NODE_ENV === 'production',
+        sameSite: 'lax',
+        maxAge: 60 * 60 * 24 * 7, // 7 days
+        path: '/',
+      });
+    }
+
+    return response;
 
   } catch (error: any) {
     console.error('Server error during payment verification:', error);
@@ -306,9 +318,10 @@ export async function POST(request: Request) {
         if (checkout && checkout.status !== 'REFUNDED_OUT_OF_STOCK' && checkout.payment_status !== 'refunded') {
           const refundAmount = checkout.payment_type === 'cod_with_deposit' ? 20000 : checkout.total;
           
-          if (razorpay) {
+          const rzForRefund = getRazorpayClient();
+          if (rzForRefund) {
             console.log(`[AUTO-REFUND] Triggering refund for order ${checkout.order_number}, amount: ${refundAmount}`);
-            await razorpay.payments.refund(razorpay_payment_id, {
+            await rzForRefund.payments.refund(razorpay_payment_id, {
               amount: refundAmount,
               notes: {
                 reason: `Stock sold out before payment completed (late payment for ${productName})`,

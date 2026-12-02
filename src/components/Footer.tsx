@@ -54,10 +54,10 @@ const InstagramCard: React.FC<{ className?: string }> = ({ className = '' }) => 
         } ${className}`}
       aria-label="Follow us on Instagram @thegirlscollections"
     >
-      <div className="flex items-center justify-between gap-3 sm:gap-4">
+      <div className="flex items-center justify-between gap-2.5 sm:gap-4">
         {/* Left: Instagram animated gradient ring & logo */}
-        <div className="flex items-center gap-3 sm:gap-3.5 min-w-0">
-          <div className="relative w-11 h-11 sm:w-12 sm:h-12 rounded-full overflow-hidden flex items-center justify-center shrink-0">
+        <div className="flex items-center gap-2.5 sm:gap-3.5 flex-1 min-w-0">
+          <div className="relative w-10 h-10 sm:w-12 sm:h-12 rounded-full overflow-hidden flex items-center justify-center shrink-0">
             {/* 6s linear infinite rotating conic-gradient ring (transform only) */}
             <div
               className="absolute inset-[-50%] animate-ig-ring motion-reduce:animate-none"
@@ -85,13 +85,13 @@ const InstagramCard: React.FC<{ className?: string }> = ({ className = '' }) => 
             </div>
           </div>
 
-          {/* Center text: "Follow us" + @thegirlscollections in Lora 600 with gold drawn underline */}
-          <div className="min-w-0">
-            <span className="block text-xs font-sans text-[#1A1E3A]/70 uppercase tracking-wider font-semibold">
+          {/* Center text: "Follow us" + @thegirlscollections.official in Lora 600 with gold drawn underline */}
+          <div className="min-w-0 flex-1">
+            <span className="block text-[10px] sm:text-xs font-sans text-[#1A1E3A]/70 uppercase tracking-wider font-semibold">
               Follow Us on Instagram
             </span>
-            <div className="relative inline-block mt-0.5">
-              <span className="font-serif font-semibold text-[16px] sm:text-[17px] text-[#1A1E3A] tracking-[0.01em] group-hover:text-[#B83A5A] transition-colors">
+            <div className="relative inline-block max-w-full mt-0.5">
+              <span className="block font-serif font-semibold text-[13px] sm:text-[17px] leading-snug text-[#1A1E3A] tracking-[0.01em] group-hover:text-[#B83A5A] transition-colors [overflow-wrap:anywhere]">
                 @thegirlscollections.official
               </span>
               {/* Gold underline drawn in on view once */}

@@ -30,6 +30,7 @@ const LoginIncentivePopup = dynamic(() => import('@/components/LoginIncentivePop
 export default function StorefrontShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const isAdminRoute = pathname?.startsWith('/admin');
+  const isCheckoutRoute = pathname === '/checkout' || pathname?.startsWith('/checkout/');
 
   const [hideAnnouncement, setHideAnnouncement] = useState(false);
   const [isIdle, setIsIdle] = useState(false);
@@ -67,7 +68,7 @@ export default function StorefrontShell({ children }: { children: React.ReactNod
     return () => window.removeEventListener('scroll', handleScroll);
   }, []);
 
-  if (isAdminRoute) {
+  if (isAdminRoute || isCheckoutRoute) {
     return (
       <>
         {children}

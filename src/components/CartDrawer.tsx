@@ -610,6 +610,7 @@ export const CartDrawer: React.FC = () => {
                   {/* Primary Checkout Button: 48px+ warm rose-pink var(--cta) */}
                   <Link
                     href="/checkout"
+                    scroll={true}
                     onClick={() => {
                       haptic('success');
                       setIsCartOpen(false);
@@ -641,7 +642,7 @@ export const CartDrawer: React.FC = () => {
                     </div>
                     <div className="flex items-center gap-1.5">
                       <RotateCcw className="w-3.5 h-3.5 text-[#B8903A] shrink-0" />
-                      <span>Easy 7-day returns</span>
+                      <span>7 days exchange</span>
                     </div>
                     <div className="flex items-center gap-1.5">
                       <ShieldCheck className="w-3.5 h-3.5 text-[#B8903A] shrink-0" />

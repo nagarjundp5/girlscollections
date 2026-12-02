@@ -8,6 +8,7 @@ export interface BorzoCreateOrderPayload {
   shippingAddress: {
     line1: string;
     line2?: string;
+    landmark?: string;
     city: string;
     state: string;
     pincode: string;
@@ -79,10 +80,15 @@ export class BorzoAdapter {
       points: [
         {
           address: 'North Hanuman Temple, 3, NAT Street, DV Gundappa Rd, Gandhi Bazaar, Basavanagudi, Bengaluru, Karnataka 560004',
-          contact_person: { name: 'The Girls Collections Fulfillment', phone: '919844371705' },
+          contact_person: { name: 'The Girls Collections Fulfillment', phone: '917483848505' },
         },
         {
-          address: `${payload.shippingAddress.line1}, ${payload.shippingAddress.line2 || ''}, ${payload.shippingAddress.city} ${payload.shippingAddress.pincode}`,
+          address: [
+            payload.shippingAddress.line1,
+            payload.shippingAddress.line2,
+            payload.shippingAddress.landmark ? `Landmark: ${payload.shippingAddress.landmark}` : '',
+            `${payload.shippingAddress.city} ${payload.shippingAddress.pincode}`,
+          ].filter(Boolean).join(', '),
           contact_person: { name: payload.customerName, phone: payload.customerPhone },
         },
       ],

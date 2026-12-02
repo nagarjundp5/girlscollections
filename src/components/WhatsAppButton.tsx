@@ -3,8 +3,11 @@
 import React, { useState, useEffect } from 'react';
 import { usePathname } from 'next/navigation';
 
-const WA_URL =
-  'https://wa.me/919844371705?text=Hi%2C%20I%20need%20help%20with%20The%20Girls%20Collections';
+import { buildWhatsAppUrl } from '@/config/site';
+
+const WA_URL = buildWhatsAppUrl(
+  "Hi The Girls Collections! I'd like to know more about your collections."
+);
 
 export default function WhatsAppButton() {
   const pathname = usePathname();

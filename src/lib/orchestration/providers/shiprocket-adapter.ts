@@ -12,6 +12,7 @@ export interface ShiprocketCreateOrderPayload {
   shippingAddress: {
     line1: string;
     line2?: string;
+    landmark?: string;
     city: string;
     state: string;
     pincode: string;
@@ -179,7 +180,7 @@ export class ShiprocketAdapter {
       billing_customer_name: payload.customerName,
       billing_last_name: '',
       billing_address: payload.shippingAddress.line1,
-      billing_address_2: payload.shippingAddress.line2 || '',
+      billing_address_2: [payload.shippingAddress.line2, payload.shippingAddress.landmark ? `Landmark: ${payload.shippingAddress.landmark}` : ''].filter(Boolean).join(', '),
       billing_city: payload.shippingAddress.city,
       billing_pincode: cleanPincode,
       billing_state: payload.shippingAddress.state,

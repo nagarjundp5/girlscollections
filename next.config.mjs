@@ -73,6 +73,8 @@ const nextConfig = {
               "style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://*.clerk.com https://*.clerk.accounts.dev https://*.accounts.dev https://*.thegirlscollections.com",
               // Images (Cloudinary CDN, Clerk, local, data, blob)
               "img-src 'self' data: https: blob: https://res.cloudinary.com https://img.clerk.com https://*.clerk.com https://*.phone.email",
+              // Media (Cloudinary video CDN)
+              "media-src 'self' https://res.cloudinary.com blob:",
               // Connections (fetch/XHR/WebSocket, Clerk FAPI & protect wildcard port, Cloudinary, Razorpay, Upstash, Phone.Email)
               "connect-src 'self' https: wss: blob: https://api.cloudinary.com https://res.cloudinary.com https://api.razorpay.com https://*.clerk.accounts.dev https://*.accounts.dev https://*.clerk.com https://*.clerk.dev https://*.protect.clerk.com:* https://*.thegirlscollections.com https://*.vercel.app https://*.phone.email https://auth.phone.email https://user.phone.email",
               // Workers / service workers

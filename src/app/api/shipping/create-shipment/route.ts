@@ -46,7 +46,7 @@ export async function POST(request: Request) {
         phone: order.customer_phone,
         email: order.customer_email,
         line1: shippingAddr.line1,
-        line2: shippingAddr.line2 || '',
+        line2: [shippingAddr.line2, shippingAddr.landmark ? `Landmark: ${shippingAddr.landmark}` : ''].filter(Boolean).join(', '),
         city: shippingAddr.city,
         state: shippingAddr.state,
         pincode: shippingAddr.pincode

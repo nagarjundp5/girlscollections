@@ -27,7 +27,14 @@ export async function POST(request: Request) {
   try {
     const rawBody = await request.text();
     const signature = request.headers.get('x-razorpay-signature');
-    const secret = process.env.RAZORPAY_WEBHOOK_SECRET || process.env.RAZORPAY_KEY_SECRET;
+    const secret =
+      process.env.NODE_ENV === 'production'
+        ? process.env.RAZORPAY_WEBHOOK_SECRET
+        : process.env.RAZORPAY_WEBHOOK_SECRET || process.env.RAZORPAY_KEY_SECRET;
+
+    if (!secret && process.env.NODE_ENV === 'production') {
+      console.error('[Razorpay Webhook CRITICAL] RAZORPAY_WEBHOOK_SECRET is missing in production.');
+    }
 
     if (!signature || !secret) {
       return NextResponse.json({ error: 'Signature verification parameters missing' }, { status: 400 });
@@ -272,6 +279,18 @@ export async function POST(request: Request) {
           .update(schema.orders)
           .set({ payment_status: 'failed', order_status: 'PAYMENT_FAILED', updated_at: new Date() })
           .where(eq(schema.orders.id, order.id));
+      } else {
+        const internalOrderId: string | null =
+          payment.notes?.order_id ||
+          payload.payload?.order?.entity?.notes?.order_id ||
+          null;
+        if (internalOrderId) {
+          await firestoreService.updateDoc('pending_checkouts', internalOrderId, {
+            status: 'payment_failed',
+            payment_id: payment.id,
+            updated_at: new Date().toISOString(),
+          }).catch(() => {});
+        }
       }
 
       await db

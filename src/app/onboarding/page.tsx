@@ -122,7 +122,7 @@ export default function OnboardingPage() {
             <input
               type="text"
               required
-              placeholder="e.g. Nagarjun D P"
+              placeholder="Your full name"
               value={name}
               onChange={(e) => setName(e.target.value)}
               className="w-full bg-[#FDFBF7] border border-gray-200 text-[#0F172A] px-4 py-2.5 text-xs rounded-xl focus:outline-none focus:border-[#D4AF37]"
@@ -136,7 +136,7 @@ export default function OnboardingPage() {
             </label>
             <input
               type="email"
-              placeholder="e.g. user@domain.com"
+              placeholder="you@example.com"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               className="w-full bg-[#FDFBF7] border border-gray-200 text-[#0F172A] px-4 py-2.5 text-xs rounded-xl focus:outline-none focus:border-[#D4AF37]"

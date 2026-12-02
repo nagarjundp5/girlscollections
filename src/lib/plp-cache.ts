@@ -26,7 +26,7 @@ export const PlpQueryInputSchema = z
     fabrics: z.union([z.string(), z.array(z.string())]).optional(),
     occasions: z.union([z.string(), z.array(z.string())]).optional(),
     minPrice: singleNumber.default(0),
-    maxPrice: singleNumber.default(100000),
+    maxPrice: singleNumber.default(1000000),
     discount: singleNumber.default(0),
     inStock: z
       .union([z.boolean(), z.string(), z.array(z.union([z.boolean(), z.string()]))])
@@ -67,6 +67,10 @@ export interface PlpCacheValue {
     colours: Record<string, number>;
     fabrics: Record<string, number>;
     occasions: Record<string, number>;
+  };
+  priceBounds: {
+    min: number;
+    max: number;
   };
   builtAt: number;
 }
@@ -119,7 +123,7 @@ export function normalizePlpParams(raw: Record<string, any>): NormalizedPlpParam
   const occasions = parseCleanArray(parsed.occasions);
 
   const rawMin = Math.max(0, Number(parsed.minPrice) || 0);
-  const rawMax = Math.min(100000, Number(parsed.maxPrice) || 100000);
+  const rawMax = parsed.maxPrice !== undefined ? Math.min(1000000, Number(parsed.maxPrice) || 1000000) : 1000000;
   const minPrice = Math.round(rawMin / 100) * 100;
   const maxPrice = Math.round(rawMax / 100) * 100;
 
@@ -272,6 +276,22 @@ export async function executeNeonPlpQuery(params: NormalizedPlpParams): Promise<
 
   const finalFiltered = matchedList;
 
+  // Compute facets and priceBounds from target-matched catalogue so options stay visible for OR-selection
+  const facetSource = allProducts.filter((p: any) => {
+    if (params.target !== 'all') {
+      const prodTarget = (p.target || p.gender || '').toLowerCase();
+      if (params.target === 'women' && prodTarget === 'kids') return false;
+      if (params.target === 'kids' && prodTarget !== 'kids') return false;
+    }
+    return true;
+  });
+
+  const prices = facetSource
+    .map((p: any) => Number(p.price) || 0)
+    .filter((pr: number) => pr > 0);
+  const minBound = prices.length > 0 ? Math.floor(Math.min(...prices) / 100) * 100 : 0;
+  const maxBound = prices.length > 0 ? Math.ceil(Math.max(...prices) / 100) * 100 : 35000;
+
   const facets = {
     categories: {} as Record<string, number>,
     sizes: {} as Record<string, number>,
@@ -280,22 +300,27 @@ export async function executeNeonPlpQuery(params: NormalizedPlpParams): Promise<
     occasions: {} as Record<string, number>,
   };
 
-  finalFiltered.forEach((p: any) => {
+  const slimById = new Map(slimCatalogue.map((item) => [item.id, item]));
+
+  facetSource.forEach((p: any) => {
+    const rawSlim = slimById.get(p.id);
     if (p.category) facets.categories[p.category] = (facets.categories[p.category] || 0) + 1;
-    if (p.occasion) facets.occasions[p.occasion] = (facets.occasions[p.occasion] || 0) + 1;
-    if (p.fabric) facets.fabrics[p.fabric] = (facets.fabrics[p.fabric] || 0) + 1;
+    const rawOcc = rawSlim?.occasion || p.occasion;
+    if (rawOcc) facets.occasions[rawOcc] = (facets.occasions[rawOcc] || 0) + 1;
+    const rawFab = rawSlim?.fabric || (p.fabric && p.fabric !== 'Premium Fabric' ? p.fabric : null);
+    if (rawFab) facets.fabrics[rawFab] = (facets.fabrics[rawFab] || 0) + 1;
     if (Array.isArray(p.sizes)) {
       p.sizes.forEach((s: any) => {
         const sName = typeof s === 'string' ? s : s.size;
         if (sName) facets.sizes[sName] = (facets.sizes[sName] || 0) + 1;
       });
     }
-    if (Array.isArray(p.colors)) {
-      p.colors.forEach((c: any) => {
-        const cName = typeof c === 'string' ? c : c.name;
-        if (cName) facets.colours[cName] = (facets.colours[cName] || 0) + 1;
-      });
-    }
+    const rawCols = rawSlim?.colours && rawSlim.colours.length > 0
+      ? rawSlim.colours
+      : (Array.isArray(p.colors) ? p.colors.map((c: any) => (typeof c === 'string' ? c : c.name)).filter((n: string) => n && n !== 'Standard') : []);
+    rawCols.forEach((cName: string) => {
+      if (cName) facets.colours[cName] = (facets.colours[cName] || 0) + 1;
+    });
   });
 
   const total = finalFiltered.length;
@@ -310,6 +335,7 @@ export async function executeNeonPlpQuery(params: NormalizedPlpParams): Promise<
     page: params.page,
     limit: params.limit,
     facets,
+    priceBounds: { min: minBound, max: Math.max(minBound + 500, maxBound) },
     builtAt: Date.now(),
   };
 }

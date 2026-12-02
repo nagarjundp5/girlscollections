@@ -185,6 +185,7 @@ export async function sendOrderSuccessEmail({
   shippingAddress?: {
     line1: string;
     line2?: string;
+    landmark?: string;
     city: string;
     state: string;
     pincode: string;
@@ -452,6 +453,7 @@ export async function sendDepositConfirmationEmail({
   shippingAddress?: {
     line1: string;
     line2?: string;
+    landmark?: string;
     city: string;
     state: string;
     pincode: string;
@@ -665,7 +667,7 @@ export async function sendAdminFallbackAlertEmail({
   refundStatus: string;
   refundAmountPaise: number;
 }): Promise<void> {
-  const adminEmail = process.env.ADMIN_ALERT_EMAIL || 'nagarjundp12@gmail.com';
+  const adminEmail = process.env.ADMIN_ALERT_EMAIL || 'thegirlscollections0@gmail.com';
   if (!process.env.RESEND_API_KEY) {
     console.warn('[Email] RESEND_API_KEY not set — skipping admin fallback alert email.');
     return;

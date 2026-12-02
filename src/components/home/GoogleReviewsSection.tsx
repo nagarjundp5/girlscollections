@@ -2,7 +2,8 @@
 
 import React from 'react';
 import Link from 'next/link';
-import { googleReviews, GOOGLE_MAPS_REVIEWS_URL, GoogleReview } from '@/content/reviews';
+import { googleReviews, GoogleReview } from '@/content/reviews';
+import { GOOGLE_REVIEWS_URL } from '@/config/site';
 import { siteConfig } from '@/lib/siteConfig';
 import { Heart, ExternalLink } from 'lucide-react';
 
@@ -148,9 +149,9 @@ export const GoogleReviewsSection: React.FC = () => {
             </p>
           </div>
 
-          {/* Outbound Link to Google Maps Reviews */}
+          {/* Outbound Link to Google Reviews */}
           <a
-            href={GOOGLE_MAPS_REVIEWS_URL}
+            href={GOOGLE_REVIEWS_URL}
             target="_blank"
             rel="noopener noreferrer"
             className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-[0.12em] text-[#1A1E3A] hover:text-[#B8903A] border-b border-[#1A1E3A]/40 pb-0.5 transition-colors group"

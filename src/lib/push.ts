@@ -5,7 +5,7 @@ import { eq } from 'drizzle-orm';
 
 const vapidPublicKey = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY || '';
 const vapidPrivateKey = process.env.VAPID_PRIVATE_KEY || '';
-const vapidSubject = process.env.VAPID_SUBJECT || 'mailto:support@thegirlscollections.com';
+const vapidSubject = process.env.VAPID_SUBJECT || 'mailto:thegirlscollections0@gmail.com';
 
 if (vapidPublicKey && vapidPrivateKey) {
   webpush.setVapidDetails(vapidSubject, vapidPublicKey, vapidPrivateKey);

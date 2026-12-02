@@ -64,6 +64,17 @@ function PhoneCallbackContent() {
       }
     }
 
+    // Check if this was opened from checkout in same-tab fallback (no window.opener)
+    const flowOrigin = sessionStorage.getItem('auth_flow_origin');
+    if (flowOrigin === 'checkout') {
+      sessionStorage.removeItem('auth_flow_origin');
+      if (resolvedUrl) {
+        sessionStorage.setItem('tgc_pending_phone_json_url', resolvedUrl);
+      }
+      window.location.href = '/checkout';
+      return;
+    }
+
     // Direct in-tab login exchange
     hasTriggeredRef.current = true;
 

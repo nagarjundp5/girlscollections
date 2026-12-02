@@ -4,6 +4,8 @@ import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { X, ChevronDown, ChevronUp, Search, Check } from 'lucide-react';
 import { lockBodyScroll, unlockBodyScroll } from '@/lib/useScrollLock';
+import { DualRangeSlider } from './DualRangeSlider';
+import { getColourSwatchStyle } from './colourSwatches';
 
 export interface DraftFilters {
   target: string[]; // 'women', 'kids'
@@ -43,6 +45,10 @@ interface FilterDrawerPortalProps {
     fabrics?: Record<string, number>;
     occasions?: Record<string, number>;
   };
+  priceBounds?: {
+    min: number;
+    max: number;
+  };
   totalCount?: number;
 }
 
@@ -52,6 +58,7 @@ export const FilterDrawerPortal: React.FC<FilterDrawerPortalProps> = ({
   appliedFilters,
   onApply,
   facetCounts = {},
+  priceBounds = { min: 500, max: 35000 },
   totalCount = 0,
 }) => {
   // Local Draft State
@@ -67,7 +74,7 @@ export const FilterDrawerPortal: React.FC<FilterDrawerPortalProps> = ({
   const [openSections, setOpenSections] = useState<Record<string, boolean>>({
     division: true,
     category: false,
-    price: false,
+    price: true,
     size: false,
     colour: false,
     fabric: false,
@@ -110,9 +117,9 @@ export const FilterDrawerPortal: React.FC<FilterDrawerPortalProps> = ({
       draft.occasions.length +
       (draft.discount > 0 ? 1 : 0) +
       (draft.inStockOnly ? 1 : 0) +
-      (draft.minPrice > 500 || draft.maxPrice < 35000 ? 1 : 0)
+      (draft.minPrice > priceBounds.min || draft.maxPrice < priceBounds.max ? 1 : 0)
     );
-  }, [draft]);
+  }, [draft, priceBounds.min, priceBounds.max]);
 
   // Handlers for toggles
   const toggleArrayItem = (key: 'target' | 'categories' | 'sizes' | 'colours' | 'fabrics' | 'occasions', val: string) => {
@@ -124,15 +131,29 @@ export const FilterDrawerPortal: React.FC<FilterDrawerPortalProps> = ({
   };
 
   const handlePriceBlur = () => {
-    const min = Math.max(0, Number(tempMinPrice) || 0);
-    const max = Math.max(min, Number(tempMaxPrice) || 35000);
+    const rawMin = Number(tempMinPrice);
+    const rawMax = Number(tempMaxPrice);
+    const min = Math.max(priceBounds.min, Math.min(isNaN(rawMin) ? priceBounds.min : rawMin, priceBounds.max - 100));
+    const max = Math.min(priceBounds.max, Math.max(min + 100, isNaN(rawMax) ? priceBounds.max : rawMax));
+    setTempMinPrice(String(min));
+    setTempMaxPrice(String(max));
     setDraft((prev) => ({ ...prev, minPrice: min, maxPrice: max }));
   };
 
+  const handleClearPrice = () => {
+    setTempMinPrice(String(priceBounds.min));
+    setTempMaxPrice(String(priceBounds.max));
+    setDraft((prev) => ({ ...prev, minPrice: priceBounds.min, maxPrice: priceBounds.max }));
+  };
+
   const handleClearAll = () => {
-    setDraft(EMPTY_DRAFT_FILTERS);
-    setTempMinPrice('500');
-    setTempMaxPrice('35000');
+    setDraft({
+      ...EMPTY_DRAFT_FILTERS,
+      minPrice: priceBounds.min,
+      maxPrice: priceBounds.max,
+    });
+    setTempMinPrice(String(priceBounds.min));
+    setTempMaxPrice(String(priceBounds.max));
   };
 
   const handleApply = () => {
@@ -314,22 +335,23 @@ export const FilterDrawerPortal: React.FC<FilterDrawerPortalProps> = ({
 
             {openSections.price && (
               <div className="mt-3 space-y-3">
-                <input
-                  type="range"
-                  min={500}
-                  max={35000}
-                  step={250}
-                  value={draft.maxPrice}
-                  onChange={(e) => setDraft((p) => ({ ...p, maxPrice: Number(e.target.value) }))}
-                  onMouseUp={handlePriceBlur}
-                  onTouchEnd={handlePriceBlur}
-                  className="w-full accent-[#1C1417] cursor-pointer"
+                <DualRangeSlider
+                  min={priceBounds.min}
+                  max={priceBounds.max}
+                  step={100}
+                  value={[draft.minPrice, draft.maxPrice]}
+                  onChange={([nextMin, nextMax]) => {
+                    setTempMinPrice(String(nextMin));
+                    setTempMaxPrice(String(nextMax));
+                    setDraft((p) => ({ ...p, minPrice: nextMin, maxPrice: nextMax }));
+                  }}
                 />
                 <div className="flex items-center gap-2">
                   <div className="flex-1 flex items-center border border-neutral-300 px-2 py-1 text-[13px]">
                     <span className="text-neutral-400 mr-1">₹</span>
                     <input
                       type="number"
+                      aria-label="Minimum price input"
                       value={tempMinPrice}
                       onChange={(e) => setTempMinPrice(e.target.value)}
                       onBlur={handlePriceBlur}
@@ -342,6 +364,7 @@ export const FilterDrawerPortal: React.FC<FilterDrawerPortalProps> = ({
                     <span className="text-neutral-400 mr-1">₹</span>
                     <input
                       type="number"
+                      aria-label="Maximum price input"
                       value={tempMaxPrice}
                       onChange={(e) => setTempMaxPrice(e.target.value)}
                       onBlur={handlePriceBlur}
@@ -349,12 +372,22 @@ export const FilterDrawerPortal: React.FC<FilterDrawerPortalProps> = ({
                       placeholder="Max"
                     />
                   </div>
+                  {(draft.minPrice > priceBounds.min || draft.maxPrice < priceBounds.max) && (
+                    <button
+                      type="button"
+                      onClick={handleClearPrice}
+                      className="px-2.5 py-1 text-[11px] font-medium uppercase tracking-wider text-[#3A1530] border border-neutral-300 hover:border-[#3A1530] transition-colors cursor-pointer shrink-0"
+                    >
+                      Clear
+                    </button>
+                  )}
                 </div>
               </div>
             )}
           </div>
 
           {/* 4. SIZES (Chips) */}
+          {Object.keys(facetCounts.sizes || {}).length > 0 && (
           <div className="py-4">
             <button
               type="button"
@@ -390,8 +423,10 @@ export const FilterDrawerPortal: React.FC<FilterDrawerPortalProps> = ({
               </div>
             )}
           </div>
+          )}
 
           {/* 5. COLOUR (Swatches) */}
+          {Object.keys(facetCounts.colours || {}).length > 0 && (
           <div className="py-4">
             <button
               type="button"
@@ -413,13 +448,17 @@ export const FilterDrawerPortal: React.FC<FilterDrawerPortalProps> = ({
                       key={c}
                       type="button"
                       onClick={() => toggleArrayItem('colours', c)}
-                      className={`px-3 py-1.5 text-[12px] font-medium uppercase border flex items-center gap-1.5 transition-colors cursor-pointer ${
+                      className={`px-3 py-1.5 text-[12px] font-medium uppercase border flex items-center gap-2 transition-colors cursor-pointer ${
                         isChecked
                           ? 'bg-[#1C1417] text-white border-[#1C1417]'
                           : 'bg-white text-neutral-700 border-neutral-300 hover:border-black'
                       }`}
                     >
-                      {isChecked && <Check className="w-3 h-3" />}
+                      <span
+                        className="w-3.5 h-3.5 rounded-full border border-black/20 shrink-0"
+                        style={{ background: getColourSwatchStyle(c) }}
+                        aria-hidden="true"
+                      />
                       <span>{c}</span>
                       <span className="text-[10px] opacity-70">({count})</span>
                     </button>
@@ -428,8 +467,10 @@ export const FilterDrawerPortal: React.FC<FilterDrawerPortalProps> = ({
               </div>
             )}
           </div>
+          )}
 
           {/* 6. FABRIC */}
+          {Object.keys(facetCounts.fabrics || {}).length > 0 && (
           <div className="py-4">
             <button
               type="button"
@@ -481,8 +522,10 @@ export const FilterDrawerPortal: React.FC<FilterDrawerPortalProps> = ({
               </div>
             )}
           </div>
+          )}
 
           {/* 7. OCCASION */}
+          {Object.keys(facetCounts.occasions || {}).length > 0 && (
           <div className="py-4">
             <button
               type="button"
@@ -520,6 +563,7 @@ export const FilterDrawerPortal: React.FC<FilterDrawerPortalProps> = ({
               </div>
             )}
           </div>
+          )}
 
           {/* 8. DISCOUNT */}
           <div className="py-4">

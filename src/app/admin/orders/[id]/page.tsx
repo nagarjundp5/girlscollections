@@ -173,7 +173,7 @@ export default function AdminOrderDetail() {
       addToast('No shipping address available to copy', 'error');
       return;
     }
-    const text = `${order.customer_name}\n${order.customer_phone}\n${addr.line1}\n${addr.line2 || ''}\n${addr.city}, ${addr.state} - ${addr.pincode}`;
+    const text = `${order.customer_name}\n${order.customer_phone}\n${addr.line1}\n${addr.line2 ? addr.line2 + '\n' : ''}${addr.landmark ? 'Landmark: ' + addr.landmark + '\n' : ''}${addr.city}, ${addr.state} - ${addr.pincode}`;
     
     navigator.clipboard.writeText(text);
     setIsCopied(true);
@@ -538,6 +538,7 @@ export default function AdminOrderDetail() {
                     <p className="font-bold text-zinc-900">{order.customer_name}</p>
                     <p>{orderAddress?.line1}</p>
                     {orderAddress?.line2 && <p>{orderAddress.line2}</p>}
+                    {orderAddress?.landmark && <p className="text-zinc-600">Landmark: {orderAddress.landmark}</p>}
                     <p>{orderAddress?.city}, {orderAddress?.state} - {orderAddress?.pincode}</p>
                     <p className="font-mono text-zinc-500 mt-1">{order.customer_phone}</p>
                   </>

@@ -22,6 +22,7 @@ import { SizeChartModal } from './SizeChartModal';
 import { ProductAccordions } from './ProductAccordions';
 import { formatSizeLabel, getSizeAgeSubtitle, getWomenSizeSubtitle } from '@/lib/formatSizeLabel';
 import { siteConfig } from '@/lib/siteConfig';
+import { buildWhatsAppUrl } from '@/config/site';
 import { haptic } from '@/lib/haptics';
 
 interface ProductInfoProps {
@@ -179,13 +180,8 @@ export const ProductInfo: React.FC<ProductInfoProps> = ({
     const sizeDisplay = selectedSize ? formatSizeLabel(selectedSize) : 'not selected';
 
     return (
-      `Hi The Girls Collections, I'd like a video call to see this product.\n` +
-      `Product: ${product.name}\n` +
-      `Style code: ${shortSku}\n` +
-      `Size: ${sizeDisplay}\n` +
-      `Price: ₹${activePrice.toLocaleString('en-IN')}\n` +
-      `Link: ${currentUrl}\n` +
-      `Please let me know a convenient time. Thank you!`
+      `Hi! I'm interested in this product: ${product.name} – ₹${activePrice.toLocaleString('en-IN')} – ${currentUrl}. Is it available?` +
+      `\n(Style code: ${shortSku}, Size: ${sizeDisplay})`
     );
   }, [product.name, product.slug, shortSku, selectedSize, activePrice]);
 
@@ -484,9 +480,9 @@ export const ProductInfo: React.FC<ProductInfoProps> = ({
         </div>
 
         <a
-          href={`https://wa.me/919844371705?text=${encodeURIComponent(videoCallMessage)}`}
+          href={buildWhatsAppUrl(videoCallMessage)}
           target="_blank"
-          rel="noopener"
+          rel="noopener noreferrer"
           onClick={() => haptic('tap')}
           className="w-full min-h-[48px] rounded-[12px] border-2 border-[#25D366] bg-white hover:bg-emerald-50/50 text-[#128C7E] font-sans text-sm font-semibold flex items-center justify-center gap-2.5 transition-all cursor-pointer active:scale-[0.98]"
         >

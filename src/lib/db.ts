@@ -1962,7 +1962,7 @@ export const dbService = {
       
       const settingsObj: StoreSettings = {
         store_name: 'The Girls Collections',
-        contact_number: '+91 9844371705',
+        contact_number: '+91 74838 48505',
         instagram_handle: '@thegirlscollections',
         free_shipping_threshold: 199900,
         default_shipping_charge: 9900,

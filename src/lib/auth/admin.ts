@@ -7,7 +7,7 @@ const DEFAULT_ADMIN_ALLOWLIST = [
   'admin@tgc.in',
   'nnvh2608@gmail.com',
   'nnvg2608@gmail.com',
-  'thegirlscollections01@gmail.com',
+  'thegirlscollections0@gmail.com',
   'chethansc47@gmail.com',
 ];
 
