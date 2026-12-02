@@ -29,36 +29,33 @@ export interface Slide {
 }
 
 const HERO_SLIDES: Slide[] = [
-  // SLIDE 1: The Twinning Edit (Mother & Daughter / Women)
-  // Desktop: 2172×724 landscape | Mobile: Sunlit Courtyard 1122×1402 portrait
+  // SLIDE 1: Women Banner 1
   {
     id: 1,
     group: 'women',
     image: '/hero/hero-new-3-d.webp',
-    mobileImage: '/hero/hero-new-8-m.webp',
+    mobileImage: '/hero/dec3banner/women1.png',
     objectPosition: 'center',
     mobileObjectPosition: 'center top',
     eyebrow: 'THE TWINNING EDIT',
-    headline: 'Moments, Beautifully *Matched*',
+    headline: 'Festive Ethnic *Wear*',
     subline: 'Festive ethnic sets for mothers and little ones.',
     ctaLink: '/shop?target=women',
   },
-  // SLIDE 2: New Arrivals / Kurta Sets (Women)
-  // Desktop: 2172×724 landscape | Mobile: Golden Courtyard 1122×1402 portrait
+  // SLIDE 2: Women Banner 2
   {
     id: 2,
     group: 'women',
     image: '/hero/hero-new-1-d.webp',
-    mobileImage: '/hero/hero-new-4-m.webp',
+    mobileImage: '/hero/dec3banner/women2.png',
     objectPosition: 'center top',
     mobileObjectPosition: 'center top',
     eyebrow: 'NEW ARRIVALS',
-    headline: 'Tradition, Worn *Effortlessly*',
+    headline: 'Handcrafted *Kurtas*',
     subline: 'Handcrafted kurta sets in pure silk and zari weaves.',
     ctaLink: '/shop?target=women',
   },
-  // SLIDE 3: Little Celebrations (Kids)
-  // Desktop: 2172×724 landscape | Mobile: Joyful Girls 1122×1402 portrait
+  // SLIDE 3: Kids First Slide — Video
   {
     id: 3,
     group: 'kids',
@@ -67,49 +64,72 @@ const HERO_SLIDES: Slide[] = [
     objectPosition: 'center',
     mobileObjectPosition: 'center top',
     eyebrow: 'LITTLE CELEBRATIONS',
-    headline: 'Festive Joy, Made for *Twirling*',
+    headline: 'Little *Celebrations*',
     subline: 'Pure silk handcrafted frocks and dhotis for joyful celebrations.',
     ctaLink: '/shop?target=kids',
   },
-  // SLIDE 4: Pattu Collection (Kids)
-  // Desktop: 2736×912 landscape | Mobile: Three Kids Couch 819×1024 portrait
+  // SLIDE 4: Kids Banner 1 (after video)
   {
     id: 4,
     group: 'kids',
     image: '/hero/hero-new-9.webp',
-    mobileImage: '/hero/hero-new-9.webp',
+    mobileImage: '/hero/dec3banner/kids1.png',
     objectPosition: 'center',
     mobileObjectPosition: 'center top',
     eyebrow: 'PATTU COLLECTION',
-    headline: 'Traditions Woven in *Pure Silk*',
+    headline: 'Pure Silk *Pattu*',
     subline: 'Handcrafted festive ensembles designed for vibrant childhood memories.',
     ctaLink: '/shop?target=kids',
   },
-  // SLIDE 5: Festive Collection (Women)
-  // Desktop: 2736×912 landscape | Mobile: Matching Portrait 1408×1760
+  // SLIDE 5: Kids Banner 2 (after video)
   {
     id: 5,
+    group: 'kids',
+    image: '/hero/hero-new-7-d.webp',
+    mobileImage: '/hero/dec3banner/kids2.png',
+    objectPosition: 'center',
+    mobileObjectPosition: 'center top',
+    eyebrow: 'KIDS ETHNIC',
+    headline: 'Festive Kids *Edit*',
+    subline: 'Handcrafted ethnic styles for little ones.',
+    ctaLink: '/shop?target=kids',
+  },
+  // SLIDE 6: Kids Offer Banner (after video)
+  {
+    id: 6,
+    group: 'kids',
+    image: '/hero/hero-new-9.webp',
+    mobileImage: '/hero/dec3banner/kidsoffer.png',
+    objectPosition: 'center',
+    mobileObjectPosition: 'center top',
+    eyebrow: 'FESTIVE OFFERS',
+    headline: 'Kids Festive *Offers*',
+    subline: 'Special offers on kids ethnic wear.',
+    ctaLink: '/shop?target=kids',
+  },
+  // SLIDE 7: Women Banner 3
+  {
+    id: 7,
     group: 'women',
     image: '/hero/hero-new-11.webp',
-    mobileImage: '/hero/hero-new-12.webp',
+    mobileImage: '/hero/dec3banner/women3.png',
     objectPosition: 'center',
     mobileObjectPosition: 'center top',
     eyebrow: 'FESTIVE COLLECTION',
-    headline: 'Draped in *Celebration*',
+    headline: 'Draped in *Silk*',
     subline: 'Zari, sequins and silk made for every festive evening.',
     ctaLink: '/shop?target=women',
   },
-  // SLIDE 6: Royal Heritage (Women)
-  // Desktop: 2736×912 landscape | Mobile: Matching Portrait 1408×1760
+  // SLIDE 8: Women Offer Banner
   {
-    id: 6,
+    id: 8,
     group: 'women',
     image: '/hero/hero-new-13.webp',
-    mobileImage: '/hero/hero-new-14.webp',
+    mobileImage: '/hero/dec3banner/womenoffer.png',
     objectPosition: 'center',
     mobileObjectPosition: 'center top',
-    eyebrow: 'ROYAL HERITAGE',
-    headline: 'Grace in Every *Weave*',
+    eyebrow: 'SPECIAL OFFER',
+    headline: 'Festive *Offers*',
     subline: 'Exquisite handloom silks and timeless embroidery for special occasions.',
     ctaLink: '/shop?target=women',
   },
@@ -363,26 +383,26 @@ export const HeroCarousel: React.FC<HeroCarouselProps> = ({
           {/* Text Content Container: aligned with header logo padding */}
           <div className="relative z-10 max-w-[1440px] mx-auto w-full px-5 sm:px-8 lg:px-12 pb-20 sm:pb-0">
             <div className="max-w-[500px] flex flex-col items-start text-left">
-              {/* Eyebrow with thin gold line detail */}
+              {/* Eyebrow with thin gold line detail (desktop only; mobile uses one simple line) */}
               {slide.eyebrow && (
-                <div className="animate-hero-eyebrow flex items-center mb-2.5 sm:mb-3.5">
-                  <span className="w-8 sm:w-10 h-[1px] bg-[#C5A059] mr-3 shrink-0" aria-hidden="true" />
-                  <span className="font-sans uppercase text-[11px] sm:text-[12px] tracking-[0.28em] text-[#E5C17B] font-semibold">
+                <div className="animate-hero-eyebrow hidden sm:flex items-center mb-3.5">
+                  <span className="w-10 h-[1px] bg-[#C5A059] mr-3 shrink-0" aria-hidden="true" />
+                  <span className="font-sans uppercase text-[12px] tracking-[0.28em] text-[#E5C17B] font-semibold">
                     {slide.eyebrow}
                   </span>
                 </div>
               )}
 
-              {/* Headline */}
+              {/* Headline (one simple line on mobile) */}
               {slide.headline && (
-                <h2 className="animate-hero-headline font-serif font-medium text-[#FDFBF7] text-[30px] sm:text-[clamp(40px,4.2vw,66px)] leading-[1.15] sm:leading-[1.12] tracking-tight mb-2.5 sm:mb-4 drop-shadow-xs">
+                <h2 className="animate-hero-headline font-serif font-medium text-[#FDFBF7] text-[24px] sm:text-[clamp(40px,4.2vw,66px)] leading-[1.15] sm:leading-[1.12] tracking-tight mb-3 sm:mb-4 line-clamp-1 sm:line-clamp-none drop-shadow-xs">
                   {renderHeadline(slide.headline)}
                 </h2>
               )}
 
-              {/* Subline (16px minimum) */}
+              {/* Subline (desktop only) */}
               {slide.subline && (
-                <p className="animate-hero-subline font-sans text-[16px] sm:text-[17px] text-[#F5EFE6]/90 tracking-[0.015em] leading-relaxed max-w-[440px] line-clamp-2 mb-5 sm:mb-7">
+                <p className="animate-hero-subline hidden sm:block font-sans text-[17px] text-[#F5EFE6]/90 tracking-[0.015em] leading-relaxed max-w-[440px] line-clamp-2 mb-7">
                   {slide.subline}
                 </p>
               )}
