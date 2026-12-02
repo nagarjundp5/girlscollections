@@ -1,7 +1,7 @@
 import { unstable_cache } from 'next/cache';
 import { dbHttp } from '@/db';
 import * as schema from '@/db/schema';
-import { eq, desc, sql } from 'drizzle-orm';
+import { eq, desc, inArray, asc } from 'drizzle-orm';
 import { Product as ShopProduct } from '@/data/shopData';
 import { Product as TypesProduct } from '@/types';
 
@@ -52,7 +52,6 @@ async function fetchSlimCatalogueRaw(): Promise<SlimCatalogueProduct[]> {
         sizes: schema.products.sizes,
         age_ranges: schema.products.age_ranges,
         images: schema.products.images,
-        primary_image: sql<string>`coalesce(nullif(${schema.products.images}[1], ''), (SELECT pi.image_url FROM product_images pi WHERE pi.product_id = ${schema.products.id} ORDER BY pi.sort_order ASC LIMIT 1), '')`,
         stock_quantity: schema.products.stock_quantity,
         is_featured: schema.products.is_featured,
         is_trending: schema.products.is_trending,
@@ -65,6 +64,32 @@ async function fetchSlimCatalogueRaw(): Promise<SlimCatalogueProduct[]> {
       .where(eq(schema.products.is_active, true))
       .orderBy(desc(schema.products.is_featured), desc(schema.products.created_at))
       .limit(500);
+
+    // Batch-fetch fallback images from product_images ONLY for products with empty products.images
+    const missingImgIds = rows
+      .filter((r: any) => !Array.isArray(r.images) || r.images.filter(Boolean).length === 0)
+      .map((r: any) => r.id);
+
+    const fallbackImgMap = new Map<string, string[]>();
+    if (missingImgIds.length > 0) {
+      const piRows = await dbHttp
+        .select({
+          product_id: schema.productImages.product_id,
+          image_url: schema.productImages.image_url,
+        })
+        .from(schema.productImages)
+        .where(inArray(schema.productImages.product_id, missingImgIds))
+        .orderBy(asc(schema.productImages.sort_order));
+
+      for (const pi of piRows) {
+        if (!pi.image_url) continue;
+        const list = fallbackImgMap.get(pi.product_id) || [];
+        if (list.length < 2) {
+          list.push(pi.image_url);
+          fallbackImgMap.set(pi.product_id, list);
+        }
+      }
+    }
 
     return rows.map((r: any) => {
       const stockMap = r.stock_quantity && typeof r.stock_quantity === 'object' ? r.stock_quantity : {};
@@ -80,7 +105,7 @@ async function fetchSlimCatalogueRaw(): Promise<SlimCatalogueProduct[]> {
 
       // Extract card images (primary and secondary hover only, max 2)
       const rawImgs = Array.isArray(r.images) ? r.images.filter(Boolean) : [];
-      const cardImgs = rawImgs.length > 0 ? rawImgs.slice(0, 2) : (r.primary_image ? [r.primary_image] : []);
+      const cardImgs = rawImgs.length > 0 ? rawImgs.slice(0, 2) : (fallbackImgMap.get(r.id) || []);
 
       // Standardize sizes list to string array
       let sizesList: string[] = [];
@@ -127,7 +152,7 @@ async function fetchSlimCatalogueRaw(): Promise<SlimCatalogueProduct[]> {
  */
 export const getCachedSlimCatalogue = unstable_cache(
   fetchSlimCatalogueRaw,
-  ['tgc-slim-catalogue-v3'],
+  ['tgc-slim-catalogue-v4'],
   {
     revalidate: 300,
     tags: ['products'],
