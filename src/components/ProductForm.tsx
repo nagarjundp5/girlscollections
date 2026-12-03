@@ -558,11 +558,12 @@ export default function ProductForm({ initialData, mode }: ProductFormProps) {
 
   const getCloudinarySignature = async (folder = 'tgc/products') => {
     const timestamp = Math.round(Date.now() / 1000);
+    const public_id = `tgc-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
     const signRes = await fetch('/api/admin/cloudinary-sign', {
       method: 'POST',
       credentials: 'include',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ params: { timestamp, folder } }),
+      body: JSON.stringify({ params: { timestamp, folder, public_id } }),
     });
 
     if (!signRes.ok) {
@@ -570,7 +571,7 @@ export default function ProductForm({ initialData, mode }: ProductFormProps) {
       throw new Error(signErr?.error || `Failed to get upload signature (HTTP ${signRes.status})`);
     }
     const signData = await signRes.json();
-    return { ...signData, timestamp, folder };
+    return { ...signData, timestamp, folder, publicId: public_id };
   };
 
   // Image Upload handler with client validations & upload progress
@@ -602,6 +603,7 @@ export default function ProductForm({ initialData, mode }: ProductFormProps) {
     if (validFiles.length === 0) return;
 
     setIsUploading(true);
+    setUploadError(null);
     setUploadingFiles(validFiles.map(f => ({ name: f.name, progress: 0 })));
 
     const uploadedUrls: string[] = [];
@@ -623,6 +625,7 @@ export default function ProductForm({ initialData, mode }: ProductFormProps) {
           formData.append('timestamp', String(signData.timestamp));
           formData.append('signature', signData.signature);
           formData.append('folder', folder);
+          if (signData.publicId) formData.append('public_id', signData.publicId);
 
           if (removeBgToggle) {
             formData.append('background_removal', 'cloudinary_ai');
@@ -836,6 +839,7 @@ export default function ProductForm({ initialData, mode }: ProductFormProps) {
       uploadFormData.append('timestamp', String(signData.timestamp));
       uploadFormData.append('signature', signData.signature);
       uploadFormData.append('folder', folder);
+      if (signData.publicId) uploadFormData.append('public_id', signData.publicId);
 
       const cloudinaryRes = await fetch(
         `https://api.cloudinary.com/v1_1/${activeCloudName}/image/upload`,
@@ -1014,6 +1018,7 @@ export default function ProductForm({ initialData, mode }: ProductFormProps) {
           formData.append('timestamp', String(signData.timestamp));
           formData.append('signature', signData.signature);
           formData.append('folder', folder);
+          if (signData.publicId) formData.append('public_id', signData.publicId);
 
           if (removeBgToggle) {
             formData.append('background_removal', 'cloudinary_ai');
@@ -1117,6 +1122,7 @@ export default function ProductForm({ initialData, mode }: ProductFormProps) {
       formData.append('timestamp', String(signData.timestamp));
       formData.append('signature', signData.signature);
       formData.append('folder', folder);
+      if (signData.publicId) formData.append('public_id', signData.publicId);
 
       const xhrRes = await new Promise<any>((resolve, reject) => {
         const xhr = new XMLHttpRequest();
@@ -1172,6 +1178,7 @@ export default function ProductForm({ initialData, mode }: ProductFormProps) {
       formData.append('timestamp', String(signData.timestamp));
       formData.append('signature', signData.signature);
       formData.append('folder', folder);
+      if (signData.publicId) formData.append('public_id', signData.publicId);
 
       const xhrRes = await new Promise<any>((resolve, reject) => {
         const xhr = new XMLHttpRequest();
@@ -1286,6 +1293,10 @@ export default function ProductForm({ initialData, mode }: ProductFormProps) {
   // Submit Handler
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+
+    if (isUploading) return addToast('Please wait for image upload to finish before saving', 'error');
+    if (uploadError) return addToast(`Cannot save: image upload failed (${uploadError}). Please retry or clear the error.`, 'error');
+    if (!images || images.length === 0) return addToast('At least one product image is required', 'error');
 
     if (!name.trim()) return addToast('Product name is required', 'error');
     if (!slug.trim()) return addToast('Product slug is required', 'error');

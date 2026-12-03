@@ -7,7 +7,7 @@ import { getCachedSlimCatalogue, toTypesProduct } from '@/lib/catalogue';
 // Direct revalidateTag/revalidatePath calls execute synchronously in serverless
 // execution lifecycle — cannot be frozen or lost by background timeouts.
 // ─────────────────────────────────────────────────────────────────────────────
-export async function bustProductCacheTags(category?: string): Promise<void> {
+export async function bustProductCacheTags(category?: string, slug?: string): Promise<void> {
   if (typeof window === 'undefined') {
     try {
       const { revalidatePath, revalidateTag } = await import('next/cache');
@@ -22,8 +22,13 @@ export async function bustProductCacheTags(category?: string): Promise<void> {
       if (category) {
         revalidateTag(`products-${category}`);
       }
+      if (slug) {
+        revalidateTag(`product-${slug}`);
+        revalidatePath(`/shop/${slug}`, 'page');
+      }
       revalidatePath('/', 'page');
       revalidatePath('/shop', 'page');
+      revalidatePath('/shop/[slug]', 'page');
     } catch (err) {
       // Graceful fallback if called outside Next server request context
       console.warn('[Cache Invalidation Warning]:', err);
@@ -31,8 +36,8 @@ export async function bustProductCacheTags(category?: string): Promise<void> {
   }
 }
 
-export async function clearProductCache(): Promise<void> {
-  return bustProductCacheTags();
+export async function clearProductCache(category?: string, slug?: string): Promise<void> {
+  return bustProductCacheTags(category, slug);
 }
 
 function sanitizeProductFields(fields: Record<string, any>): Record<string, any> {
@@ -595,7 +600,9 @@ export const dbService = {
         }
       }
 
-      const finalImgs = images.length > 0 ? images : (variants[0]?.images || prod.images || []);
+      const finalImgs = (Array.isArray(prod.images) && prod.images.length > 0)
+        ? prod.images
+        : (images.length > 0 ? images : (variants[0]?.images || []));
 
       return {
         id: prod.id,
@@ -1072,6 +1079,13 @@ export const dbService = {
         ...cleanFields,
         updated_at: new Date(),
       };
+      if (images !== undefined && Array.isArray(images)) {
+        const cleanImages = images.map((u) => String(u || '').trim()).filter(Boolean);
+        if (cleanImages.some((u) => u.startsWith('blob:') || u.startsWith('data:'))) {
+          throw new Error('Invalid temporary image URL detected; please wait for upload to complete.');
+        }
+        updateData.images = cleanImages;
+      }
       if (base_price !== undefined) {
         const pNum = Number(base_price);
         if (!isNaN(pNum) && pNum > 0) updateData.price = Math.round(pNum);
@@ -1107,6 +1121,21 @@ export const dbService = {
       }
 
       if (!updated) throw new Error('Product not found');
+
+      // Keep product_images table in sync with products.images so PDP & listing never diverge
+      if (updateData.images !== undefined) {
+        const { and, ne } = await import('drizzle-orm');
+        await db
+          .delete(schema.productImages)
+          .where(and(eq(schema.productImages.product_id, id), ne(schema.productImages.sort_order, 99)));
+        for (let idx = 0; idx < updateData.images.length; idx++) {
+          await db.insert(schema.productImages).values({
+            product_id: id,
+            image_url: updateData.images[idx],
+            sort_order: idx,
+          });
+        }
+      }
 
       // Sync variants if provided — variants is always sent (empty [] = no variants for this product)
       if (variants !== undefined && Array.isArray(variants)) {
@@ -1195,8 +1224,11 @@ export const dbService = {
         }
       }
 
-      // Bust the shared product cache so all instances see updated price/stock
-      await clearProductCache();
+      // Bust the shared product cache so all instances see updated images/price/stock
+      await bustProductCacheTags(updated.category, updated.slug);
+      if (oldProduct?.slug && oldProduct.slug !== updated.slug) {
+        await bustProductCacheTags(oldProduct.category, oldProduct.slug);
+      }
 
       // Check if stock went from 0 to >0
       if (oldProduct && updates.stock_quantity) {
@@ -1398,7 +1430,7 @@ export const dbService = {
         .returning();
 
       // Bust the shared product cache so the deleted product disappears immediately
-      await clearProductCache();
+      await bustProductCacheTags(deleted[0]?.category, deleted[0]?.slug);
 
       return deleted.length > 0;
     } else {

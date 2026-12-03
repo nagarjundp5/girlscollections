@@ -155,8 +155,8 @@ export async function POST(request: Request) {
       console.warn('[Firestore Sync Warning]:', fsErr);
     }
 
-    // Bust Next.js Data Cache for the new product's category
-    bustProductCacheTags(newProduct.category);
+    // Bust Next.js Data Cache for the new product's category & PDP
+    bustProductCacheTags(newProduct.category, newProduct.slug);
 
     return NextResponse.json({ success: true, product: newProduct });
   } catch (error: any) {
@@ -235,12 +235,23 @@ export async function PATCH(request: Request) {
     }
 
     // Update product via dbService
+    if (Array.isArray(body.images)) {
+      const invalidImg = body.images.find((u: any) => typeof u !== 'string' || !u.trim() || u.startsWith('blob:') || u.startsWith('data:'));
+      if (invalidImg !== undefined) {
+        return NextResponse.json(
+          { error: 'One or more product image URLs are invalid or incomplete. Please re-upload.' },
+          { status: 400 }
+        );
+      }
+    }
     const updatedProduct = await dbService.updateProduct(id, validationResult.data as any);
 
     // Save image array & metadata to Firestore `products` collection
     try {
       const { firestoreService } = await import('@/lib/firestore');
-      const rawImgs: string[] = updatedProduct.images || body.images || [];
+      const rawImgs: string[] = (Array.isArray(updatedProduct.images) && updatedProduct.images.length > 0)
+        ? updatedProduct.images
+        : (body.images || []);
       const formattedImages = rawImgs.map((imgUrl: string, idx: number) => {
         let publicId = imgUrl;
         if (imgUrl.includes('/upload/')) {
@@ -271,11 +282,10 @@ export async function PATCH(request: Request) {
       console.warn('[Firestore Sync Warning on PATCH]:', fsErr);
     }
 
-    // Bust Next.js Data Cache — both new category (if changed) and old (conservative)
-    bustProductCacheTags(updatedProduct.category);
-    // Also bust category from incoming body in case category changed
+    // Bust Next.js Data Cache — both new category (if changed), old category, and PDP slug
+    bustProductCacheTags(updatedProduct.category, updatedProduct.slug);
     if (validationResult.data.category && validationResult.data.category !== updatedProduct.category) {
-      bustProductCacheTags(validationResult.data.category);
+      bustProductCacheTags(validationResult.data.category, updatedProduct.slug);
     }
 
     return NextResponse.json({ success: true, product: updatedProduct });
