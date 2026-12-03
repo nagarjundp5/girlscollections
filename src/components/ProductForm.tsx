@@ -595,6 +595,7 @@ export default function ProductForm({ initialData, mode }: ProductFormProps) {
       try {
         const signRes = await fetch('/api/cloudinary/sign', {
           method: 'POST',
+          credentials: 'include',
           headers: { 'Content-Type': 'application/json' },
         });
 
@@ -820,6 +821,7 @@ export default function ProductForm({ initialData, mode }: ProductFormProps) {
       // 2. Direct-to-Cloudinary upload using signed upload route
       const signRes = await fetch('/api/cloudinary/sign', {
         method: 'POST',
+        credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
       });
 
@@ -1005,6 +1007,7 @@ export default function ProductForm({ initialData, mode }: ProductFormProps) {
       try {
         const signRes = await fetch('/api/cloudinary/sign', {
           method: 'POST',
+          credentials: 'include',
           headers: { 'Content-Type': 'application/json' },
         });
 
@@ -1119,6 +1122,7 @@ export default function ProductForm({ initialData, mode }: ProductFormProps) {
 
       const signRes = await fetch('/api/cloudinary/sign', {
         method: 'POST',
+        credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
       });
 
@@ -1180,6 +1184,7 @@ export default function ProductForm({ initialData, mode }: ProductFormProps) {
     try {
       const signRes = await fetch('/api/cloudinary/sign', {
         method: 'POST',
+        credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
       });
 

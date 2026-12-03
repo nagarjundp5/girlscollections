@@ -30,6 +30,7 @@ export async function POST(request: Request) {
       'nnvg2608@gmail.com',
       'drftnclothing@gmail.com',
       'chethansc47@gmail.com',
+      'thegirlscollections0@gmail.com',
     ];
     const cleanEmail = (email || '').toLowerCase().trim();
     const isEmailAllowed = adminAllowlist.includes(cleanEmail);

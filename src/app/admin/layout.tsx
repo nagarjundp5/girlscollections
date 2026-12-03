@@ -27,6 +27,7 @@ const ADMIN_ALLOWLIST = [
   'admin@tgc.in',
   'nnvg2608@gmail.com',
   'chethansc47@gmail.com',
+  'thegirlscollections0@gmail.com',
 ];
 
 interface AdminLoadingContextType {
