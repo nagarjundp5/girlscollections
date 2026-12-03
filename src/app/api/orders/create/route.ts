@@ -31,7 +31,7 @@ import { checkFirstTimeUserEligibility } from '@/lib/checkout-service';
 
 export async function POST(request: Request) {
   const tStart = performance.now();
-  const logPerf = (_label: string) => {};
+  const logPerf = (_label: string) => { };
 
   // Self-healing cleanup: run on ~2% of requests (fire-and-forget).
   // Triggering on every request AND awaiting it serializes all concurrent
@@ -135,7 +135,7 @@ export async function POST(request: Request) {
       if (!success) {
         return NextResponse.json(
           { error: 'Too many attempts, slow down.' },
-          { 
+          {
             status: 429,
             headers: {
               'Retry-After': String(reset),
@@ -305,7 +305,7 @@ export async function POST(request: Request) {
         .from(schema.users)
         .where(eq(schema.users.id, finalUserId!))
         .limit(1);
-      
+
       if (dbUser && dbUser.phone_verified && dbUser.phone) {
         verifiedSuccess = true;
         matchedPhone = dbUser.phone;
@@ -429,7 +429,7 @@ export async function POST(request: Request) {
         eq(schema.productSizes.is_active, true)
       ));
 
-    const dbSettingsPromise = !isPickup 
+    const dbSettingsPromise = !isPickup
       ? db.select().from(schema.settings)
       : Promise.resolve([]);
 
@@ -446,13 +446,13 @@ export async function POST(request: Request) {
     }
     const dbCodePromise = cleanCode
       ? db
-          .select()
-          .from(schema.discountCodes)
-          .where(and(
-            eq(schema.discountCodes.code, cleanCode),
-            eq(schema.discountCodes.is_active, true)
-          ))
-          .limit(1)
+        .select()
+        .from(schema.discountCodes)
+        .where(and(
+          eq(schema.discountCodes.code, cleanCode),
+          eq(schema.discountCodes.is_active, true)
+        ))
+        .limit(1)
       : Promise.resolve([]);
 
     // Await all promises in parallel
@@ -694,7 +694,7 @@ export async function POST(request: Request) {
 
     let isExpressAvailable = false;
     let computedExpressCharge = 15000; // default ₹150 in paise
-    
+
     if (!isPickup && customerInfo.address?.pincode) {
       // CHECKOUT SAFETY: Only read from Redis cache — never call Borzo API live during checkout.
       // The cache is populated when the customer enters their address (serviceability endpoint).
@@ -718,7 +718,7 @@ export async function POST(request: Request) {
         shippingCharge = discountedSubtotal >= borzoFreeThreshold ? 0 : computedExpressCharge;
       } else {
         shippingCharge = discountedSubtotal >= freeShippingThreshold ? 0 : defaultShippingCharge;
-        
+
         // Add COD fee if applicable (only standard delivery allows COD)
         if (isCod) {
           shippingCharge += codFee;
@@ -749,24 +749,24 @@ export async function POST(request: Request) {
     logPerf('Pre-flight Calculations & Sequence Query Done');
 
     // Unique pickup code if pickup order
-    const pickupCode = isPickup 
-      ? Math.floor(100000 + Math.random() * 900000).toString() 
+    const pickupCode = isPickup
+      ? Math.floor(100000 + Math.random() * 900000).toString()
       : null;
 
     // Shipping address fallback if pickup order
-    const shippingAddr = isPickup 
+    const shippingAddr = isPickup
       ? {
-          line1: "The Girls Collections Store, North Hanuman Temple, 3, NAT Street",
-          line2: "DV Gundappa Rd, Gandhi Bazaar, Basavanagudi",
-          city: "Bengaluru",
-          state: "Karnataka",
-          pincode: "560004"
-        }
+        line1: "The Girls Collections Store, North Hanuman Temple, 3, NAT Street",
+        line2: "DV Gundappa Rd, Gandhi Bazaar, Basavanagudi",
+        city: "Bengaluru",
+        state: "Karnataka",
+        pincode: "560004"
+      }
       : customerInfo.address;
 
     // With ₹200 deposit, COD orders are no longer confirmed immediately on creation; they wait for the deposit
-    const initialOrderStatus = (!isRazorpayConfigured) 
-      ? 'confirmed' 
+    const initialOrderStatus = (!isRazorpayConfigured)
+      ? 'confirmed'
       : 'pending_payment';
 
     const holdExpiresAt = isRazorpayConfigured
@@ -868,7 +868,7 @@ export async function POST(request: Request) {
         try {
           const { redis } = await import('@/lib/redis');
           await redis.set(`idem_resp:${clientIdempotencyKey}`, JSON.stringify(successPayload), { ex: 600 });
-        } catch {}
+        } catch { }
       }
       return NextResponse.json(successPayload);
     }
@@ -901,7 +901,7 @@ export async function POST(request: Request) {
     } catch (cleanupErr) {
       console.error('Failed to cleanup Redis keys on error:', cleanupErr);
     }
-    
+
     if (error.message && (error.message.includes('sold out') || error.message.includes('not found'))) {
       return NextResponse.json({ error: error.message }, { status: 400 });
     }

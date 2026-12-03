@@ -512,6 +512,55 @@ body[data-menu-open="true"] #whatsapp-floating-button {
   visibility: hidden !important;
 }
 
+/* ── Branded Temple Arch Loader Animations (transform/opacity/stroke only) ── */
+@keyframes archStrokeDraw {
+  0% {
+    stroke-dashoffset: 320;
+    opacity: 0.45;
+  }
+  50% {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+  100% {
+    stroke-dashoffset: -320;
+    opacity: 0.45;
+  }
+}
+
+@keyframes archShimmerSweep {
+  0% {
+    transform: translateX(-130%) skewX(-18deg);
+  }
+  100% {
+    transform: translateX(230%) skewX(-18deg);
+  }
+}
+
+@keyframes archWordmarkFade {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.arch-stroke-anim {
+  stroke-dasharray: 320;
+  animation: archStrokeDraw 1.4s ease-in-out infinite;
+}
+
+.arch-shimmer-anim {
+  animation: archShimmerSweep 1.6s ease-in-out infinite;
+}
+
+.arch-wordmark-anim {
+  animation: archWordmarkFade 500ms ease-out forwards;
+}
+
 /* Respect prefers-reduced-motion */
 @media (prefers-reduced-motion: reduce) {
   .animate-cta-press,
@@ -526,7 +575,11 @@ body[data-menu-open="true"] #whatsapp-floating-button {
   .animate-fade-up-once,
   .animate-shake-chips,
   .animate-chip-spring,
-  .animate-heart-pop-spring {
+  .animate-heart-pop-spring,
+  .arch-stroke-anim,
+  .arch-shimmer-anim,
+  .arch-wordmark-anim {
     animation: none !important;
+    stroke-dashoffset: 0 !important;
   }
 }

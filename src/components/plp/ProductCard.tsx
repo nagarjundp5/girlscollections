@@ -2,7 +2,6 @@ import React from 'react';
 import Link from 'next/link';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { Product } from '@/data/shopData';
-import { getOptimizedImageUrl } from '@/lib/cloudinary';
 import { formatCardSize, FormattedCardSize } from '@/lib/size-display';
 import { WishlistHeartIsland } from './WishlistHeartIsland';
 import { SizeBoxesIsland } from './SizeBoxesIsland';
@@ -19,7 +18,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
   index,
   priority = false,
 }) => {
-  const isEager = priority || index < 4;
+  const isEager = priority || index < 6;
 
   // Process images: up to 5 images for the mini carousel
   const productImages = (Array.isArray(product.images) && product.images.length > 0
@@ -29,9 +28,6 @@ export const ProductCard: React.FC<ProductCardProps> = ({
 
   const primaryImgRaw = productImages[0] || '';
   const hasMultipleImages = productImages.length > 1;
-
-  // Cloudinary responsive URL for primary image (full image with object-contain, no crop)
-  const primarySrc = primaryImgRaw ? getOptimizedImageUrl(primaryImgRaw, 600) : '';
 
   // Normalize sizes
   const rawSizes = Array.isArray(product.sizes) ? product.sizes : [];
@@ -75,8 +71,6 @@ export const ProductCard: React.FC<ProductCardProps> = ({
             }}
           >
             {productImages.map((imgRaw, imgIdx) => {
-              const src = getOptimizedImageUrl(imgRaw, 600);
-
               return (
                 <div
                   key={imgIdx}
@@ -88,7 +82,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
                     prefetch={index < 4}
                   >
                     <PlpCardImage
-                      src={src}
+                      src={imgRaw}
                       alt={`${product.name} - View ${imgIdx + 1}`}
                       eager={imgIdx === 0 && isEager}
                     />
@@ -97,7 +91,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
               );
             })}
           </div>
-        ) : primarySrc ? (
+        ) : primaryImgRaw ? (
           /* Single Image */
           <Link
             href={`/shop/${product.slug}`}
@@ -105,7 +99,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
             prefetch={index < 4}
           >
             <PlpCardImage
-              src={primarySrc}
+              src={primaryImgRaw}
               alt={product.name}
               eager={isEager}
             />

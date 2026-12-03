@@ -598,7 +598,10 @@ export default function ProductForm({ initialData, mode }: ProductFormProps) {
           headers: { 'Content-Type': 'application/json' },
         });
 
-        if (!signRes.ok) throw new Error('Failed to get upload signature');
+        if (!signRes.ok) {
+          const signErr = await signRes.json().catch(() => ({}));
+          throw new Error(signErr?.error || `Failed to get upload signature (HTTP ${signRes.status})`);
+        }
         const signData = await signRes.json();
         const activeCloudName = signData.cloudName || 'lt3ga2by';
         const folder = signData.folder || 'tgc/products';
@@ -820,7 +823,10 @@ export default function ProductForm({ initialData, mode }: ProductFormProps) {
         headers: { 'Content-Type': 'application/json' },
       });
 
-      if (!signRes.ok) throw new Error('Failed to get upload signature');
+      if (!signRes.ok) {
+        const signErr = await signRes.json().catch(() => ({}));
+        throw new Error(signErr?.error || `Failed to get upload signature (HTTP ${signRes.status})`);
+      }
       const signData = await signRes.json();
       const activeCloudName = signData.cloudName || 'lt3ga2by';
       const folder = signData.folder || 'tgc/products';
@@ -1002,7 +1008,10 @@ export default function ProductForm({ initialData, mode }: ProductFormProps) {
           headers: { 'Content-Type': 'application/json' },
         });
 
-        if (!signRes.ok) throw new Error('Failed to get upload signature');
+        if (!signRes.ok) {
+          const signErr = await signRes.json().catch(() => ({}));
+          throw new Error(signErr?.error || `Failed to get upload signature (HTTP ${signRes.status})`);
+        }
         const signData = await signRes.json();
         const activeCloudName = signData.cloudName || 'lt3ga2by';
         const folder = signData.folder || 'tgc/products';

@@ -65,11 +65,10 @@ export default function TermsAndConditionsBox({
           role="checkbox"
           aria-checked={accepted}
           onClick={() => onAcceptChange(!accepted)}
-          className={`group flex h-6 w-6 shrink-0 items-center justify-center rounded-lg border transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-emerald-500/50 ${
-            accepted
-              ? 'border-emerald-500 bg-emerald-500 text-black shadow-lg shadow-emerald-500/25 scale-105'
-              : 'border-white/30 bg-zinc-800/80 text-transparent hover:border-white/60 hover:bg-zinc-700/50'
-          }`}
+          className={`group flex h-6 w-6 shrink-0 items-center justify-center rounded-lg border transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-emerald-500/50 ${accepted
+            ? 'border-emerald-500 bg-emerald-500 text-black shadow-lg shadow-emerald-500/25 scale-105'
+            : 'border-white/30 bg-zinc-800/80 text-transparent hover:border-white/60 hover:bg-zinc-700/50'
+            }`}
         >
           <Check className={`h-4 w-4 stroke-[3] transition-transform duration-200 ${accepted ? 'scale-100' : 'scale-0'}`} />
         </button>

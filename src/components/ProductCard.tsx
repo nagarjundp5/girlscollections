@@ -6,7 +6,8 @@ import Link from 'next/link';
 import { Product } from '@/data/shopData';
 import { useShop } from '@/context/ShopContext';
 import { LuxuryHeartButton } from '@/components/LuxuryHeartButton';
-import { cl, clBlur, clCard34 } from '@/lib/cloudinary';
+import { clBlur, clCard34 } from '@/lib/cloudinary';
+import { ArchLoader } from '@/components/ui/ArchLoader';
 import { formatSizeLabel } from '@/lib/formatSizeLabel';
 
 interface ProductCardProps {
@@ -35,6 +36,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
 }) => {
   const { toggleWishlist, isInWishlist } = useShop();
   const [isHovered, setIsHovered] = useState(false);
+  const [imgLoaded, setImgLoaded] = useState(false);
 
   const inWishlist = isInWishlist(product.id);
 
@@ -109,15 +111,22 @@ export const ProductCard: React.FC<ProductCardProps> = ({
           {/* Primary Image */}
           {product.images[0] ? (
             <>
+              {!imgLoaded && (
+                <div className="absolute inset-0 z-[1]">
+                  <ArchLoader size="card" blurDataUrl={clBlur(product.images[0])} />
+                </div>
+              )}
               <Image
                 src={clCard34(product.images[0])}
                 alt={product.name}
                 width={600}
                 height={800}
                 priority={priorityImage}
-                placeholder="blur"
-                blurDataURL={clBlur(product.images[0])}
-                className="w-full h-full object-cover block rounded-t-2xl transition-opacity duration-300"
+                fetchPriority={priorityImage ? 'high' : 'auto'}
+                onLoad={() => setImgLoaded(true)}
+                className={`w-full h-full object-cover block rounded-t-2xl transition-opacity duration-[250ms] ${
+                  imgLoaded ? 'opacity-100' : 'opacity-0'
+                }`}
                 sizes="(max-width: 640px) 74vw, (max-width: 1024px) 33vw, 25vw"
               />
 

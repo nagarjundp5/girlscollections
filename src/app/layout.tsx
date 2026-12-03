@@ -83,6 +83,8 @@ export default function RootLayout({
         className={`${lora.variable} ${nunitoSans.variable}`}
       >
         <head>
+          <link rel="preconnect" href="https://res.cloudinary.com" crossOrigin="anonymous" />
+          <link rel="dns-prefetch" href="https://res.cloudinary.com" />
           <script
             dangerouslySetInnerHTML={{
               __html: `

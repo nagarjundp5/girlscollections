@@ -4,6 +4,7 @@ import React, { useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { Product } from '@/data/shopData';
 import { ProductCard } from './ProductCard';
+import { getOptimizedImageUrl } from '@/lib/cloudinary';
 import { ShoppingBag, RefreshCw } from 'lucide-react';
 
 interface ProductGridProps {
@@ -94,7 +95,30 @@ export const ProductGrid: React.FC<ProductGridProps> = ({
     return () => grid.removeEventListener('scroll', handleScroll, { capture: true });
   }, []);
 
-  // Infinite scroll IntersectionObserver sentinel removed — manual Load More only per requirements
+  // Prefetch next row of 4 images when user scrolls near the bottom (~600px)
+  useEffect(() => {
+    const el = sentinelRef.current;
+    if (!el || typeof IntersectionObserver === 'undefined') return;
+    const prefetched = new Set<string>();
+    const io = new IntersectionObserver(
+      (entries) => {
+        if (!entries[0]?.isIntersecting) return;
+        const upcoming = products.slice(Math.max(0, products.length - 8), products.length);
+        upcoming.slice(0, 4).forEach((p) => {
+          const raw = p?.images?.[0];
+          if (!raw) return;
+          const url = getOptimizedImageUrl(raw, 400);
+          if (!url || prefetched.has(url)) return;
+          prefetched.add(url);
+          const img = new window.Image();
+          img.src = url;
+        });
+      },
+      { rootMargin: '600px' }
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, [products]);
 
   if (isLoading && products.length === 0) {
     return (
@@ -155,14 +179,19 @@ export const ProductGrid: React.FC<ProductGridProps> = ({
         className={`w-full grid gap-[2px] p-0 2xl:px-6 ${mobileColClass} ${desktopColClass}`}
       >
         {products.map((product, idx) => (
-          <ProductCard
+          <div
             key={product.id}
-            product={product}
-            index={idx}
-            priority={idx < 4}
-          />
+            style={idx >= 8 ? { contentVisibility: 'auto', containIntrinsicSize: '0 460px' } : undefined}
+          >
+            <ProductCard
+              product={product}
+              index={idx}
+              priority={idx < 6}
+            />
+          </div>
         ))}
       </div>
+      <div ref={sentinelRef} className="h-px w-full" aria-hidden="true" />
 
       {/* Load More Button */}
       {hasMore && onLoadMore && (

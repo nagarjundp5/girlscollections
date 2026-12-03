@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
+import crypto from 'crypto';
 import { requireStaffOrAdmin } from '@/lib/auth/admin';
-import { v2 as cloudinary } from 'cloudinary';
 
 export const dynamic = 'force-dynamic';
 
@@ -9,32 +9,23 @@ export async function POST() {
   if (authResult instanceof NextResponse) return authResult;
 
   try {
-    const cloudName = process.env.CLOUDINARY_CLOUD_NAME || process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME;
-    const apiKey = process.env.CLOUDINARY_API_KEY;
-    const apiSecret = process.env.CLOUDINARY_API_SECRET;
+    const cloudName = (process.env.CLOUDINARY_CLOUD_NAME || process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME || '').trim();
+    const apiKey = (process.env.CLOUDINARY_API_KEY || '').trim();
+    const apiSecret = (process.env.CLOUDINARY_API_SECRET || '').trim();
 
     if (!apiSecret || !apiKey || !cloudName) {
-      return NextResponse.json({ error: 'Cloudinary credentials are not properly configured on server' }, { status: 500 });
+      return NextResponse.json(
+        { error: 'Cloudinary credentials are not properly configured on server' },
+        { status: 500 }
+      );
     }
-
-    // Configure Cloudinary server-side
-    cloudinary.config({
-      cloud_name: cloudName,
-      api_key: apiKey,
-      api_secret: apiSecret,
-      secure: true,
-    });
 
     const timestamp = Math.floor(Date.now() / 1000);
     const folder = 'tgc/products';
 
-    // Parameters to sign (alphabetical order)
-    const paramsToSign = {
-      folder,
-      timestamp,
-    };
-
-    const signature = cloudinary.utils.api_sign_request(paramsToSign, apiSecret);
+    // Parameters sorted alphabetically for Cloudinary SHA-1 signature
+    const stringToSign = `folder=${folder}&timestamp=${timestamp}${apiSecret}`;
+    const signature = crypto.createHash('sha1').update(stringToSign).digest('hex');
 
     return NextResponse.json({
       signature,

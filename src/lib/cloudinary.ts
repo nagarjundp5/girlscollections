@@ -109,11 +109,12 @@ export function cl(
   const publicId = extractCloudinaryPublicId(publicIdOrUrl);
   if (!publicId) return publicIdOrUrl;
 
-  // Strict Cloudinary Free Tier requirement: f_auto,q_auto on EVERY image URL
-  const transformations: string[] = ['f_auto', 'q_auto'];
+  // Strict Cloudinary Free Tier requirement: f_auto,q_auto:eco,dpr_auto on card/content URLs
+  const quality = options && typeof options === 'object' && options.q ? options.q : 'auto:eco';
+  const transformations: string[] = ['f_auto', `q_${quality}`, 'dpr_auto'];
 
-  // Fixed widths only: snap to 400, 800, or 1200
-  const fixedWidth = snapToFixedWidth(rawWidth);
+  // Fixed widths only: snap to 400, 800, or 1200 (or explicit <=1400 width)
+  const fixedWidth = rawWidth && rawWidth <= 640 ? rawWidth : snapToFixedWidth(rawWidth);
   transformations.push(`w_${fixedWidth}`);
 
   if (height) transformations.push(`h_${height}`);
@@ -175,7 +176,7 @@ export function clBlur(publicIdOrUrl: string): string {
   }
   const publicId = extractCloudinaryPublicId(publicIdOrUrl);
   if (!publicId) return publicIdOrUrl;
-  return `https://res.cloudinary.com/${CLOUD_NAME}/image/upload/f_auto,q_auto,w_24,e_blur:200/${publicId}`;
+  return `https://res.cloudinary.com/${CLOUD_NAME}/image/upload/f_auto,q_1,w_20,e_blur:200/${publicId}`;
 }
 
 export function getBlurPlaceholderUrl(publicIdOrUrl: string): string {
