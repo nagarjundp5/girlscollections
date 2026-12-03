@@ -1,69 +1,16 @@
 import { NextResponse } from 'next/server';
 import crypto from 'crypto';
-import { auth, clerkClient } from '@clerk/nextjs/server';
 import { requireStaffOrAdmin } from '@/lib/auth/admin';
+import { verifyCsrfOrigin } from '@/lib/csrf';
 
 export const dynamic = 'force-dynamic';
 
-const ALLOWED_ADMIN_EMAILS = new Set([
-  'nagarjundp256@gmail.com',
-  'admin@tgc.in',
-  'nnvh2608@gmail.com',
-  'nnvg2608@gmail.com',
-  'thegirlscollections0@gmail.com',
-  'chethansc47@gmail.com',
-]);
+export async function POST(request: Request) {
+  const csrfErr = verifyCsrfOrigin(request);
+  if (csrfErr) return csrfErr;
 
-async function isAuthorizedViaClerkFallback(): Promise<boolean> {
-  try {
-    const { userId, sessionClaims } = await auth();
-    if (!userId) return false;
-
-    const claimEmail = String((sessionClaims as any)?.email || (sessionClaims as any)?.primary_email || '')
-      .toLowerCase()
-      .trim();
-    if (claimEmail && ALLOWED_ADMIN_EMAILS.has(claimEmail)) return true;
-
-    // Fallback 1: check Neon users / system_roles by userId
-    try {
-      const { dbHttp } = await import('@/db');
-      const schema = await import('@/db/schema');
-      const { eq } = await import('drizzle-orm');
-      const [u] = await dbHttp
-        .select({ email: schema.users.email })
-        .from(schema.users)
-        .where(eq(schema.users.id, userId))
-        .limit(1);
-      const dbEmail = String(u?.email || '').toLowerCase().trim();
-      if (dbEmail && ALLOWED_ADMIN_EMAILS.has(dbEmail)) return true;
-    } catch {}
-
-    // Fallback 2: Clerk backend user lookup
-    try {
-      const client = await clerkClient();
-      const clerkUser = await client.users.getUser(userId);
-      const primaryEmail = String(
-        clerkUser.primaryEmailAddress?.emailAddress || clerkUser.emailAddresses?.[0]?.emailAddress || ''
-      )
-        .toLowerCase()
-        .trim();
-      if (primaryEmail && ALLOWED_ADMIN_EMAILS.has(primaryEmail)) return true;
-      const role = (clerkUser.publicMetadata as any)?.role;
-      if (role === 'admin' || role === 'staff') return true;
-    } catch {}
-
-    return false;
-  } catch {
-    return false;
-  }
-}
-
-export async function POST() {
   const authResult = await requireStaffOrAdmin();
-  if (authResult instanceof NextResponse) {
-    const ok = await isAuthorizedViaClerkFallback();
-    if (!ok) return authResult;
-  }
+  if (authResult instanceof NextResponse) return authResult;
 
   try {
     const cloudName = (process.env.CLOUDINARY_CLOUD_NAME || process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME || '').trim();

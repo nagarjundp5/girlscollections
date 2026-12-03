@@ -2,15 +2,39 @@ export const dynamic = 'force-dynamic';
 
 import { NextResponse } from 'next/server';
 import crypto from 'crypto';
+import { cookies } from 'next/headers';
+import { auth } from '@clerk/nextjs/server';
 import { requireStaffOrAdmin } from '@/lib/auth/admin';
 import { verifyCsrfOrigin } from '@/lib/csrf';
 
 export async function POST(request: Request) {
   const csrfErr = verifyCsrfOrigin(request);
-  if (csrfErr) return csrfErr;
+  if (csrfErr) {
+    console.warn('[cloudinary-sign] failed check: csrf');
+    return csrfErr;
+  }
+
+  // Temporary auth diagnostics (no secrets, no emails)
+  let hasClerkUserId = false;
+  try {
+    const { userId } = await auth();
+    hasClerkUserId = Boolean(userId);
+  } catch {
+    hasClerkUserId = false;
+  }
+  const hasAdminJwtCookie = Boolean(cookies().get('tgc_admin_session')?.value);
 
   const authResult = await requireStaffOrAdmin();
-  if (authResult instanceof NextResponse) return authResult;
+  if (authResult instanceof NextResponse) {
+    console.warn('[cloudinary-sign] auth failed', {
+      status: authResult.status,
+      hasClerkUserId,
+      hasAdminJwtCookie,
+      failedCheck: 'requireStaffOrAdmin',
+    });
+    return authResult;
+  }
+  console.info('[cloudinary-sign] auth ok', { hasClerkUserId, hasAdminJwtCookie });
   try {
     const body = await request.json();
     const { params } = body; // Parameters sent by the frontend (e.g. folder, timestamp)

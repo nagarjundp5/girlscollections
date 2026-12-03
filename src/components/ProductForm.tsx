@@ -556,6 +556,23 @@ export default function ProductForm({ initialData, mode }: ProductFormProps) {
     }));
   };
 
+  const getCloudinarySignature = async (folder = 'tgc/products') => {
+    const timestamp = Math.round(Date.now() / 1000);
+    const signRes = await fetch('/api/admin/cloudinary-sign', {
+      method: 'POST',
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ params: { timestamp, folder } }),
+    });
+
+    if (!signRes.ok) {
+      const signErr = await signRes.json().catch(() => ({}));
+      throw new Error(signErr?.error || `Failed to get upload signature (HTTP ${signRes.status})`);
+    }
+    const signData = await signRes.json();
+    return { ...signData, timestamp, folder };
+  };
+
   // Image Upload handler with client validations & upload progress
   const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files;
@@ -593,17 +610,7 @@ export default function ProductForm({ initialData, mode }: ProductFormProps) {
       const file = validFiles[i];
 
       try {
-        const signRes = await fetch('/api/cloudinary/sign', {
-          method: 'POST',
-          credentials: 'include',
-          headers: { 'Content-Type': 'application/json' },
-        });
-
-        if (!signRes.ok) {
-          const signErr = await signRes.json().catch(() => ({}));
-          throw new Error(signErr?.error || `Failed to get upload signature (HTTP ${signRes.status})`);
-        }
-        const signData = await signRes.json();
+        const signData = await getCloudinarySignature('tgc/products');
         const activeCloudName = signData.cloudName || 'lt3ga2by';
         const folder = signData.folder || 'tgc/products';
 
@@ -819,17 +826,7 @@ export default function ProductForm({ initialData, mode }: ProductFormProps) {
       const optimizedBlob = await optimizeTransparentBlob(blob, 1600);
 
       // 2. Direct-to-Cloudinary upload using signed upload route
-      const signRes = await fetch('/api/cloudinary/sign', {
-        method: 'POST',
-        credentials: 'include',
-        headers: { 'Content-Type': 'application/json' },
-      });
-
-      if (!signRes.ok) {
-        const signErr = await signRes.json().catch(() => ({}));
-        throw new Error(signErr?.error || `Failed to get upload signature (HTTP ${signRes.status})`);
-      }
-      const signData = await signRes.json();
+      const signData = await getCloudinarySignature('tgc/products');
       const activeCloudName = signData.cloudName || 'lt3ga2by';
       const folder = signData.folder || 'tgc/products';
 
@@ -1005,17 +1002,7 @@ export default function ProductForm({ initialData, mode }: ProductFormProps) {
       const file = validFiles[i];
 
       try {
-        const signRes = await fetch('/api/cloudinary/sign', {
-          method: 'POST',
-          credentials: 'include',
-          headers: { 'Content-Type': 'application/json' },
-        });
-
-        if (!signRes.ok) {
-          const signErr = await signRes.json().catch(() => ({}));
-          throw new Error(signErr?.error || `Failed to get upload signature (HTTP ${signRes.status})`);
-        }
-        const signData = await signRes.json();
+        const signData = await getCloudinarySignature('tgc/products');
         const activeCloudName = signData.cloudName || 'lt3ga2by';
         const folder = signData.folder || 'tgc/products';
 
@@ -1120,14 +1107,7 @@ export default function ProductForm({ initialData, mode }: ProductFormProps) {
 
       setBgRemovalStatus('Uploading composite image...');
 
-      const signRes = await fetch('/api/cloudinary/sign', {
-        method: 'POST',
-        credentials: 'include',
-        headers: { 'Content-Type': 'application/json' },
-      });
-
-      if (!signRes.ok) throw new Error('Failed to fetch Cloudinary API signature');
-      const signData = await signRes.json();
+      const signData = await getCloudinarySignature('tgc/products');
 
       const cloudName = signData.cloudName || 'lt3ga2by';
       const folder = signData.folder || 'tgc/products';
@@ -1182,14 +1162,7 @@ export default function ProductForm({ initialData, mode }: ProductFormProps) {
     setBgRemovalStatus('Uploading original image...');
 
     try {
-      const signRes = await fetch('/api/cloudinary/sign', {
-        method: 'POST',
-        credentials: 'include',
-        headers: { 'Content-Type': 'application/json' },
-      });
-
-      if (!signRes.ok) throw new Error('Failed to fetch Cloudinary API signature');
-      const signData = await signRes.json();
+      const signData = await getCloudinarySignature('tgc/products');
 
       const cloudName = signData.cloudName || 'lt3ga2by';
       const folder = signData.folder || 'tgc/products';
