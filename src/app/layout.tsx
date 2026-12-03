@@ -7,6 +7,7 @@ import ScrollToTop from '@/components/ScrollToTop';
 import { TopProgressBar } from '@/components/TopProgressBar';
 import { ClerkProvider } from '@clerk/nextjs';
 import { AuthSessionProvider } from '@/context/AuthContext';
+import { VisitorTracker } from '@/components/VisitorTracker';
 import { ShopProvider } from '@/context/ShopContext';
 import { SearchOverlay } from '@/components/SearchOverlay';
 import { CartDrawer } from '@/components/CartDrawer';
@@ -131,6 +132,7 @@ export default function RootLayout({
               <ScrollToTop />
             </Suspense>
             <AuthSessionProvider>
+              <VisitorTracker />
               <ShopProvider>
                 <StorefrontShell>{children}</StorefrontShell>
 

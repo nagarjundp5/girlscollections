@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef } from 'react';
+import { useAuth } from '@clerk/nextjs';
 
 function getOrSetVisitorId(): string {
   if (typeof window === 'undefined') return '';
@@ -47,6 +48,9 @@ const HEARTBEAT_INTERVAL_MS = 5 * 60 * 1000; // 5 minutes
 
 export function VisitorTracker() {
   const intervalRef = useRef<NodeJS.Timeout | null>(null);
+  const { userId: clerkUserId } = useAuth();
+  const clerkUserIdRef = useRef(clerkUserId);
+  clerkUserIdRef.current = clerkUserId;
 
   useEffect(() => {
     const vid = getOrSetVisitorId();
@@ -62,6 +66,15 @@ export function VisitorTracker() {
         body: JSON.stringify({ vid }),
         keepalive: true,
       }).catch(() => {});
+
+      const hasSessionCookie = typeof document !== 'undefined' && document.cookie.includes('tgc_session=');
+      if (clerkUserIdRef.current || hasSessionCookie) {
+        fetch('/api/auth/heartbeat', {
+          method: 'POST',
+          credentials: 'include',
+          keepalive: true,
+        }).catch(() => {});
+      }
     };
 
     const startInterval = () => {
@@ -76,12 +89,12 @@ export function VisitorTracker() {
       }
     };
 
-    // Initial heartbeat after 5s idle delay (zero impact on initial LCP)
+    // Initial heartbeat after 1.5s idle delay (minimal impact on initial LCP)
     const initialTimer = setTimeout(() => {
       if (document.visibilityState === 'visible') {
         sendHeartbeat();
       }
-    }, 5000);
+    }, 1500);
 
     // Start 5-min interval if page is currently visible
     if (document.visibilityState === 'visible') {
