@@ -48,7 +48,11 @@ export async function POST(request: Request) {
     // Fetch the image to pass as inline base64 to Gemini Vision
     const imgResponse = await fetch(imageUrl);
     if (!imgResponse.ok) {
-      return NextResponse.json({ error: true, message: 'Could not fetch image for analysis' }, { status: 400 });
+      console.warn(`[Analyze Image] Failed to fetch image (${imgResponse.status}):`, imageUrl);
+      return NextResponse.json({
+        error: true,
+        message: 'Could not fetch image for AI analysis. Please fill fields manually.',
+      }, { status: 200 });
     }
 
     const arrayBuffer = await imgResponse.arrayBuffer();
@@ -66,9 +70,9 @@ Given an image of a garment, extract basic details into raw JSON (no markdown fe
   "genderTargeting": "women"
 }`;
 
-    const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash:generateContent?key=${apiKey}`;
+    const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`;
     
-    // Fallback to gemini-3.5-flash-lite if gemini-3.5-flash is unavailable
+    // Fallback to gemini-2.0-flash if gemini-2.5-flash is unavailable
     const makeGeminiRequest = async (targetUrl: string) => {
       return await fetch(targetUrl, {
         method: 'POST',
@@ -98,8 +102,8 @@ Given an image of a garment, extract basic details into raw JSON (no markdown fe
 
     let geminiRes = await makeGeminiRequest(geminiUrl);
     if (!geminiRes.ok) {
-      console.warn(`[Analyze Image] gemini-3.5-flash endpoint returned ${geminiRes.status}, retrying with gemini-3.5-flash-lite...`);
-      const fallbackUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${apiKey}`;
+      console.warn(`[Analyze Image] gemini-2.5-flash endpoint returned ${geminiRes.status}, retrying with gemini-2.0-flash...`);
+      const fallbackUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${apiKey}`;
       geminiRes = await makeGeminiRequest(fallbackUrl);
     }
 

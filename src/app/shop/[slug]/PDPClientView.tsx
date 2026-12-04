@@ -30,19 +30,62 @@ function toTitleCase(str: string): string {
 export function PDPClientView({ product, relatedProducts }: PDPClientViewProps) {
   const { addToCart, isInWishlist, toggleWishlist } = useShop();
   const [selectedSize, setSelectedSize] = useState<string>('');
+  const [selectedVariantIdx, setSelectedVariantIdx] = useState<number>(0);
 
-  // Determine current active price based on selected size
+  const variants = useMemo(
+    () => (Array.isArray(product.variants) && product.variants.length > 0 ? product.variants : []),
+    [product.variants]
+  );
+
+  const selectedVariant = variants[selectedVariantIdx] || null;
+
+  // Swap gallery to ONLY the selected colour's images when that colour has images
+  const galleryImages = useMemo(() => {
+    if (selectedVariant && Array.isArray(selectedVariant.images) && selectedVariant.images.length > 0) {
+      return selectedVariant.images;
+    }
+    return product.images;
+  }, [selectedVariant, product.images]);
+
+  // Overlay variant stock onto product sizes when a colour variant is active
+  const effectiveProduct = useMemo(() => {
+    if (!selectedVariant) return product;
+    const vStock = selectedVariant.stock_quantity || {};
+    const updatedSizes = (product.sizes as any[]).map((s) => {
+      const szKey = typeof s === 'string' ? s : s.size;
+      const hasOverride = vStock[szKey] !== undefined;
+      const stockNum = hasOverride ? Number(vStock[szKey]) : (typeof s === 'object' ? s.stock : undefined);
+      if (typeof s === 'string') {
+        return { size: s, stock: stockNum, inStock: stockNum !== undefined ? stockNum > 0 : true };
+      }
+      return { ...s, stock: stockNum, inStock: stockNum !== undefined ? stockNum > 0 : s.inStock };
+    });
+    return {
+      ...product,
+      images: galleryImages,
+      sizes: updatedSizes,
+    };
+  }, [product, selectedVariant, galleryImages]);
+
+  // Determine current active price based on selected size or variant price_override
   const currentSizeObj = useMemo(() => {
-    if (!Array.isArray(product.sizes) || !selectedSize) return undefined;
-    return (product.sizes as any[]).find((s) =>
+    if (!Array.isArray(effectiveProduct.sizes) || !selectedSize) return undefined;
+    return (effectiveProduct.sizes as any[]).find((s) =>
       typeof s === 'string' ? s === selectedSize : s.size === selectedSize
     );
-  }, [product.sizes, selectedSize]);
+  }, [effectiveProduct.sizes, selectedSize]);
+
+  const variantPriceRupees = selectedVariant?.price_override
+    ? (selectedVariant.price_override > 10000
+      ? Math.round(selectedVariant.price_override / 100)
+      : selectedVariant.price_override)
+    : null;
 
   const activePrice =
-    currentSizeObj && typeof currentSizeObj === 'object' && currentSizeObj.price
+    variantPriceRupees ||
+    (currentSizeObj && typeof currentSizeObj === 'object' && currentSizeObj.price
       ? currentSizeObj.price
-      : product.price;
+      : product.price);
 
   const scrollToSize = () => {
     const el = document.getElementById('pdp-size-section');
@@ -62,8 +105,8 @@ export function PDPClientView({ product, relatedProducts }: PDPClientViewProps) 
       scrollToSize();
       return;
     }
-    const defaultColor = product.colors?.[0]?.name || 'Standard';
-    addToCart(product, selectedSize, defaultColor, 1);
+    const defaultColor = selectedVariant?.colour_name || product.colors?.[0]?.name || 'Standard';
+    addToCart(effectiveProduct, selectedSize, defaultColor, 1);
     if (typeof window !== 'undefined') {
       window.dispatchEvent(new Event('tgc-cart-bounce'));
     }
@@ -134,7 +177,8 @@ export function PDPClientView({ product, relatedProducts }: PDPClientViewProps) 
           {/* Left Column: Gallery (7 Cols Desktop, Sticky) */}
           <div className="lg:col-span-7 w-full lg:sticky lg:top-24">
             <ProductGallery
-              images={product.images}
+              key={selectedVariant?.id || selectedVariant?.colour_name || 'default'}
+              images={galleryImages}
               productName={product.name}
               productId={product.id}
               inWishlist={isInWishlist(product.id)}
@@ -149,10 +193,12 @@ export function PDPClientView({ product, relatedProducts }: PDPClientViewProps) 
           {/* Right Column: Information, Pricing, Size, Actions (5 Cols Desktop) */}
           <div className="lg:col-span-5 w-full">
             <ProductInfo
-              product={product}
+              product={effectiveProduct}
               selectedSize={selectedSize}
               onSizeChange={setSelectedSize}
               activePrice={activePrice}
+              selectedVariantIdx={selectedVariantIdx}
+              onVariantChange={setSelectedVariantIdx}
             />
           </div>
         </div>

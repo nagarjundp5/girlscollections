@@ -8,6 +8,16 @@ export interface ProductColor {
   hex: string;
 }
 
+export interface ShopProductVariant {
+  id?: string;
+  colour_name: string;
+  colour_hex?: string | null;
+  images: string[];
+  sizes: string[];
+  stock_quantity: Record<string, number>;
+  price_override?: number | null;
+}
+
 export interface Product {
   id: string;
   slug: string;
@@ -24,6 +34,7 @@ export interface Product {
   images: string[];
   sizes: ProductSize[];
   colors: ProductColor[];
+  variants?: ShopProductVariant[];
   fabric: string;
   style_silhouette?: string;
   work_type?: string;

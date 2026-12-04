@@ -867,6 +867,7 @@ export const dbService = {
         category: prod.category,
         subcategory: prod.subcategory,
         gender: prod.gender,
+        images: (prod.images && prod.images.length > 0) ? prod.images : (prod.variants?.[0]?.images ?? []),
         sizes: prod.sizes || ['XS', 'S', 'M', 'L', 'XL', 'XXL'],
         stock_quantity: prod.stock_quantity || { XS: 0, S: 0, M: 0, L: 0, XL: 0, XXL: 0 },
         is_featured: prod.is_featured !== undefined ? prod.is_featured : false,
@@ -897,10 +898,23 @@ export const dbService = {
 
       const cleanInsertData = sanitizeProductFields(rawInsertData);
 
-      const [inserted] = await db
-        .insert(schema.products)
-        .values(cleanInsertData as any)
-        .returning();
+      let inserted: any;
+      try {
+        [inserted] = await db
+          .insert(schema.products)
+          .values(cleanInsertData as any)
+          .returning();
+      } catch (dbErr: any) {
+        const pgErr = dbErr?.cause || dbErr;
+        console.error('[createProduct] DB insert error:', {
+          message: dbErr?.message,
+          code: pgErr?.code,
+          column: pgErr?.column,
+          constraint: pgErr?.constraint,
+          detail: pgErr?.detail,
+        });
+        throw dbErr;
+      }
 
       if (prod.images && prod.images.length > 0) {
         await db.insert(schema.productImages).values(

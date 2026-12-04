@@ -30,6 +30,8 @@ interface ProductInfoProps {
   selectedSize: string;
   onSizeChange: (size: string) => void;
   activePrice: number;
+  selectedVariantIdx?: number;
+  onVariantChange?: (idx: number) => void;
 }
 
 export const ProductInfo: React.FC<ProductInfoProps> = ({
@@ -37,6 +39,8 @@ export const ProductInfo: React.FC<ProductInfoProps> = ({
   selectedSize,
   onSizeChange,
   activePrice,
+  selectedVariantIdx = 0,
+  onVariantChange,
 }) => {
   const router = useRouter();
   const { addToCart, setIsCartOpen } = useShop();
@@ -71,10 +75,14 @@ export const ProductInfo: React.FC<ProductInfoProps> = ({
     return 99;
   }, [selectedSize, currentSizeObj, product]);
 
-  // Reset quantity when selected size changes or maxStock drops below current quantity
+  const variants = Array.isArray(product.variants) ? product.variants : [];
+  const selectedVariant = variants[selectedVariantIdx] || null;
+  const activeColorName = selectedVariant?.colour_name || product.colors[0]?.name || 'Standard';
+
+  // Reset quantity when selected size or colour changes, or maxStock drops below current quantity
   React.useEffect(() => {
     setQuantity(1);
-  }, [selectedSize]);
+  }, [selectedSize, selectedVariantIdx]);
 
   React.useEffect(() => {
     if (maxStock > 0 && quantity > maxStock) {
@@ -123,8 +131,7 @@ export const ProductInfo: React.FC<ProductInfoProps> = ({
     setSizeError(false);
     haptic('success');
     // Default color payload preserved for backend compatibility
-    const defaultColor = product.colors[0]?.name || 'Standard';
-    addToCart(product, selectedSize, defaultColor, quantity);
+    addToCart(product, selectedSize, activeColorName, quantity);
     setAddedFeedback(true);
     if (typeof window !== 'undefined') {
       window.dispatchEvent(new Event('tgc-cart-bounce'));
@@ -139,8 +146,7 @@ export const ProductInfo: React.FC<ProductInfoProps> = ({
     }
     setSizeError(false);
     haptic('tap');
-    const defaultColor = product.colors[0]?.name || 'Standard';
-    addToCart(product, selectedSize, defaultColor, quantity);
+    addToCart(product, selectedSize, activeColorName, quantity);
     setIsCartOpen(false);
     router.push('/checkout');
   };
@@ -235,6 +241,48 @@ export const ProductInfo: React.FC<ProductInfoProps> = ({
           </p>
         </div>
       </div>
+
+      {/* ── 3) COLOUR SELECTOR (ONLY when product has 2+ colours) ── */}
+      {variants.length >= 2 && (
+        <div className="space-y-2.5 rounded-2xl p-3 sm:p-4 bg-white border border-[#EADFD6]">
+          <div className="flex items-center justify-between">
+            <h3 className="font-serif font-semibold text-[16px] text-[var(--ink)]">
+              Colour: <span className="font-sans font-semibold text-[var(--ink)]">{activeColorName}</span>
+            </h3>
+            <span className="text-[11px] text-[var(--muted)]">{variants.length} shades</span>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {variants.map((v, idx) => {
+              const isSelected = idx === selectedVariantIdx;
+              return (
+                <button
+                  key={v.id || `${v.colour_name}-${idx}`}
+                  type="button"
+                  onClick={() => {
+                    haptic('tap');
+                    onVariantChange?.(idx);
+                  }}
+                  aria-label={`Select colour ${v.colour_name}`}
+                  className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-full border text-xs transition-colors ${
+                    isSelected
+                      ? 'border-[var(--ink)] bg-[#F5EBE1] font-semibold text-[var(--ink)]'
+                      : 'border-[#EADFD6] bg-white text-[var(--muted)] hover:border-[var(--ink)]/50'
+                  }`}
+                >
+                  <span
+                    className="w-3.5 h-3.5 rounded-full border border-black/20 shrink-0"
+                    style={{ backgroundColor: v.colour_hex || '#B8924A' }}
+                  />
+                  <span>{v.colour_name}</span>
+                </button>
+              );
+            })}
+          </div>
+          <p className="text-[11px] text-[var(--muted)]">
+            Actual colour may vary slightly due to lighting &amp; screen settings.
+          </p>
+        </div>
+      )}
 
       {/* ── 4) SIZE AND AGE DISPLAY ── */}
       <div

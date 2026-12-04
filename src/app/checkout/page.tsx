@@ -526,6 +526,7 @@ export default function CheckoutPage() {
           productId: i.id,
           name: i.name,
           size: i.size,
+          color: (i as any).color || (i as any).selectedColor || undefined,
           quantity: i.quantity,
           price: i.price,
         })),
@@ -643,7 +644,12 @@ export default function CheckoutPage() {
           signal: controller.signal,
           body: JSON.stringify({
             idempotencyKey: idempotencyKeyRef.current,
-            items: items.map((i) => ({ productId: i.id, size: i.size, quantity: i.quantity })),
+            items: items.map((i) => ({
+              productId: i.id,
+              size: i.size,
+              color: (i as any).color || (i as any).selectedColor || undefined,
+              quantity: i.quantity,
+            })),
             discountCode: discountCode?.code || undefined,
             paymentMethod,
             fulfillmentType: 'delivery',

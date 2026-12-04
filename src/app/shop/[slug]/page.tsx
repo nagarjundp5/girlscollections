@@ -71,6 +71,28 @@ function formatDbProductToShopProduct(p: any): ShopProduct {
   const cat = (p.category || '').toLowerCase();
   const isKids = p.gender === 'kids' || cat.includes('kids') || cat.includes('children') || cat.includes('frock');
 
+  const variantsList = Array.isArray(p.variants) && p.variants.length > 0
+    ? p.variants.map((v: any) => ({
+        id: v.id,
+        colour_name: v.colour_name,
+        colour_hex: v.colour_hex || '#B8924A',
+        images: Array.isArray(v.images) ? v.images : [],
+        sizes: Array.isArray(v.sizes) ? v.sizes : [],
+        stock_quantity: v.stock_quantity || {},
+        price_override: v.price_override ?? null,
+      }))
+    : undefined;
+
+  const fallbackImages = Array.isArray(p.images) && p.images.length > 0
+    ? p.images
+    : (variantsList?.[0]?.images || []);
+
+  const colorsList = variantsList && variantsList.length > 0
+    ? variantsList.map((v: any) => ({ name: v.colour_name, hex: v.colour_hex || '#B8924A' }))
+    : (Array.isArray(p.colours) && p.colours.length > 0
+      ? p.colours.map((c: string) => ({ name: c, hex: '#B8924A' }))
+      : [{ name: 'Standard', hex: '#C9A66B' }]);
+
   return {
     id: p.id,
     slug: p.slug,
@@ -84,11 +106,10 @@ function formatDbProductToShopProduct(p: any): ShopProduct {
     isNew: true,
     isBestSeller: !!p.is_featured,
     isSale: !!originalPriceRupees,
-    images: Array.isArray(p.images) && p.images.length > 0 ? p.images : [],
+    images: fallbackImages,
     sizes: sizesList,
-    colors: Array.isArray(p.colours) && p.colours.length > 0
-      ? p.colours.map((c: string) => ({ name: c, hex: '#B8924A' }))
-      : [{ name: 'Standard', hex: '#C9A66B' }],
+    colors: colorsList,
+    variants: variantsList,
     fabric: p.fabric || p.description || 'Premium Ethnic Wear',
     style_silhouette: p.style_silhouette || undefined,
     work_type: p.work_type || undefined,

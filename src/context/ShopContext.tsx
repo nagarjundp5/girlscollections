@@ -188,6 +188,14 @@ export const ShopProvider: React.FC<{ children: React.ReactNode }> = ({ children
       console.warn('[addToCart] Stock check warning:', stockErr);
     }
 
+    const selectedVariantObj = Array.isArray(product.variants)
+      ? product.variants.find((v) => v.colour_name === selectedColor)
+      : undefined;
+    const productForCart: Product =
+      selectedVariantObj && Array.isArray(selectedVariantObj.images) && selectedVariantObj.images.length > 0
+        ? { ...product, images: selectedVariantObj.images }
+        : product;
+
     setCart((prev) => {
       const existing = prev.find((item) => item.id === itemId);
       if (existing) {
@@ -199,7 +207,7 @@ export const ShopProvider: React.FC<{ children: React.ReactNode }> = ({ children
         ...prev,
         {
           id: itemId,
-          product,
+          product: productForCart,
           selectedSize: size,
           selectedColor,
           quantity,

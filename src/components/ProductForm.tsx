@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { Product, Category } from '@/types';
-import { ArrowLeft, Trash2, ArrowLeftRight, Upload, Sparkles, MoveLeft, MoveRight, Star, HelpCircle, Camera, Loader2, Plus, Link2, AlertCircle, RefreshCw, ChevronDown } from 'lucide-react';
+import { ArrowLeft, Trash2, ArrowLeftRight, Upload, Sparkles, MoveLeft, MoveRight, Star, HelpCircle, Camera, Loader2, Plus, Link2, AlertCircle, RefreshCw, ChevronDown, X } from 'lucide-react';
 import { useToast } from '@/components/ToastContainer';
 import { useRouter } from 'next/navigation';
 import { db } from '@/lib/db';
@@ -204,9 +204,36 @@ export default function ProductForm({ initialData, mode }: ProductFormProps) {
   const [isCategoryDirty, setIsCategoryDirty] = useState(false);
   const [isAnalyzingAi, setIsAnalyzingAi] = useState(false);
   const [aiGeneratedMeta, setAiGeneratedMeta] = useState<{ usedAI: boolean; generatedAt: string; model: string } | null>(null);
+  const hasRunAiRef = React.useRef(false);
+
+  const PRESET_COLOURS: Array<{ name: string; hex: string }> = [
+    { name: 'Black', hex: '#18181B' },
+    { name: 'White', hex: '#FFFFFF' },
+    { name: 'Ivory', hex: '#F5F0E6' },
+    { name: 'Red', hex: '#C41E3A' },
+    { name: 'Maroon', hex: '#7A1C24' },
+    { name: 'Pink', hex: '#EC4899' },
+    { name: 'Rose', hex: '#E11D48' },
+    { name: 'Peach', hex: '#FDBA74' },
+    { name: 'Yellow', hex: '#EAB308' },
+    { name: 'Mustard', hex: '#CA8A04' },
+    { name: 'Gold', hex: '#B8924A' },
+    { name: 'Green', hex: '#15803D' },
+    { name: 'Emerald', hex: '#047857' },
+    { name: 'Olive', hex: '#65A30D' },
+    { name: 'Teal', hex: '#0D9488' },
+    { name: 'Blue', hex: '#2563EB' },
+    { name: 'Navy', hex: '#1E3A8A' },
+    { name: 'Purple', hex: '#7E22CE' },
+    { name: 'Lavender', hex: '#C084FC' },
+    { name: 'Beige', hex: '#D6C7B2' },
+    { name: 'Brown', hex: '#78350F' },
+    { name: 'Grey', hex: '#71717A' },
+  ];
 
   const triggerAiAnalysis = async (imageUrl: string) => {
-    if (!imageUrl) return;
+    if (!imageUrl || hasRunAiRef.current) return;
+    hasRunAiRef.current = true;
     setIsAnalyzingAi(true);
     try {
       const res = await fetch('/api/products/analyze-image', {
@@ -574,15 +601,15 @@ export default function ProductForm({ initialData, mode }: ProductFormProps) {
     return { ...signData, timestamp, folder, publicId: public_id };
   };
 
-  // Image Upload handler with client validations & upload progress
-  const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const files = e.target.files;
-    if (!files || files.length === 0) return;
+  // Shared Cloudinary uploader for both main product images and per-colour variant images
+  const uploadFilesToCloudinary = async (
+    files: FileList | null
+  ): Promise<{ optimizedUrls: string[]; rawUrls: string[] }> => {
+    if (!files || files.length === 0) return { optimizedUrls: [], rawUrls: [] };
 
     const validFiles: File[] = [];
     const errors: string[] = [];
 
-    // Client-side format and size checks
     for (let i = 0; i < files.length; i++) {
       const file = files[i];
       if (file.size > 5 * 1024 * 1024) {
@@ -596,28 +623,24 @@ export default function ProductForm({ initialData, mode }: ProductFormProps) {
       validFiles.push(file);
     }
 
-    if (errors.length > 0) {
-      errors.forEach((err) => addToast(err, 'error'));
-    }
-
-    if (validFiles.length === 0) return;
+    if (errors.length > 0) errors.forEach((err) => addToast(err, 'error'));
+    if (validFiles.length === 0) return { optimizedUrls: [], rawUrls: [] };
 
     setIsUploading(true);
     setUploadError(null);
-    setUploadingFiles(validFiles.map(f => ({ name: f.name, progress: 0 })));
+    setUploadingFiles(validFiles.map((f) => ({ name: f.name, progress: 0 })));
 
-    const uploadedUrls: string[] = [];
+    const optimizedUrls: string[] = [];
+    const rawUrls: string[] = [];
 
     for (let i = 0; i < validFiles.length; i++) {
       const file = validFiles[i];
-
       try {
         const signData = await getCloudinarySignature('tgc/products');
         const activeCloudName = signData.cloudName || 'lt3ga2by';
         const folder = signData.folder || 'tgc/products';
 
-        // Perform XHR request to track real-time upload progress percentage
-        const url = await new Promise<string>((resolve, reject) => {
+        const secureUrl = await new Promise<string>((resolve, reject) => {
           const xhr = new XMLHttpRequest();
           const formData = new FormData();
           formData.append('file', file);
@@ -626,17 +649,12 @@ export default function ProductForm({ initialData, mode }: ProductFormProps) {
           formData.append('signature', signData.signature);
           formData.append('folder', folder);
           if (signData.publicId) formData.append('public_id', signData.publicId);
-
-          if (removeBgToggle) {
-            formData.append('background_removal', 'cloudinary_ai');
-          }
+          if (removeBgToggle) formData.append('background_removal', 'cloudinary_ai');
 
           xhr.upload.addEventListener('progress', (event) => {
             if (event.lengthComputable) {
               const progress = Math.round((event.loaded / event.total) * 100);
-              setUploadingFiles(prev => 
-                prev.map((f, idx) => idx === i ? { ...f, progress } : f)
-              );
+              setUploadingFiles((prev) => prev.map((f, idx) => (idx === i ? { ...f, progress } : f)));
             }
           });
 
@@ -661,26 +679,78 @@ export default function ProductForm({ initialData, mode }: ProductFormProps) {
           xhr.send(formData);
         });
 
-        const optimizedUrl = url.replace('/upload/', '/upload/f_auto,q_auto/');
-        uploadedUrls.push(optimizedUrl);
+        rawUrls.push(secureUrl);
+        optimizedUrls.push(secureUrl.replace('/upload/', '/upload/f_auto,q_auto/'));
       } catch (err: any) {
         console.error(err);
         addToast(`Failed to upload "${file.name}": ${err?.message || err}`, 'error');
       }
     }
 
-    if (uploadedUrls.length > 0) {
-      const isFirstUpload = images.length === 0;
-      setImages((prev) => [...prev, ...uploadedUrls]);
-      addToast(`${uploadedUrls.length} image(s) uploaded directly to Cloudinary!`, 'success');
-
-      // Auto-trigger Gemini Vision AI analysis on the preview image
-      if (isFirstUpload) {
-        triggerAiAnalysis(uploadedUrls[0]);
-      }
-    }
     setIsUploading(false);
     setUploadingFiles([]);
+    return { optimizedUrls, rawUrls };
+  };
+
+  // Image Upload handler for main product media
+  const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const { optimizedUrls, rawUrls } = await uploadFilesToCloudinary(e.target.files);
+    if (optimizedUrls.length > 0) {
+      const isFirstUpload = images.length === 0 && variants.every((v) => v.images.length === 0);
+      setImages((prev) => [...prev, ...optimizedUrls]);
+      addToast(`${optimizedUrls.length} image(s) uploaded directly to Cloudinary!`, 'success');
+      if (isFirstUpload && rawUrls[0]) {
+        triggerAiAnalysis(rawUrls[0]);
+      }
+    }
+    e.target.value = '';
+  };
+
+  // Per-variant image upload & reorder handlers
+  const [variantDrag, setVariantDrag] = useState<{ vIdx: number; imgIdx: number } | null>(null);
+  const [uploadingVariantIdx, setUploadingVariantIdx] = useState<number | null>(null);
+
+  const handleVariantImageUpload = async (vIdx: number, e: React.ChangeEvent<HTMLInputElement>) => {
+    setUploadingVariantIdx(vIdx);
+    const { optimizedUrls, rawUrls } = await uploadFilesToCloudinary(e.target.files);
+    setUploadingVariantIdx(null);
+    if (optimizedUrls.length > 0) {
+      const isFirstProductImage =
+        vIdx === 0 &&
+        variants[0]?.images.length === 0 &&
+        images.length === 0;
+      setVariants((prev) =>
+        prev.map((v, i) => (i === vIdx ? { ...v, images: [...v.images, ...optimizedUrls] } : v))
+      );
+      addToast(`${optimizedUrls.length} image(s) added to ${variants[vIdx]?.colour_name || 'variant'}!`, 'success');
+      if (isFirstProductImage && rawUrls[0]) {
+        triggerAiAnalysis(rawUrls[0]);
+      }
+    }
+    e.target.value = '';
+  };
+
+  const removeVariantImage = (vIdx: number, imgIdx: number) => {
+    setVariants((prev) =>
+      prev.map((v, i) => (i === vIdx ? { ...v, images: v.images.filter((_, j) => j !== imgIdx) } : v))
+    );
+  };
+
+  const handleVariantImageDrop = (vIdx: number, targetImgIdx: number) => {
+    if (!variantDrag || variantDrag.vIdx !== vIdx || variantDrag.imgIdx === targetImgIdx) {
+      setVariantDrag(null);
+      return;
+    }
+    setVariants((prev) =>
+      prev.map((v, i) => {
+        if (i !== vIdx) return v;
+        const reordered = [...v.images];
+        const [moved] = reordered.splice(variantDrag.imgIdx, 1);
+        reordered.splice(targetImgIdx, 0, moved);
+        return { ...v, images: reordered };
+      })
+    );
+    setVariantDrag(null);
   };
 
   const removeImage = (index: number) => {
@@ -1375,7 +1445,8 @@ export default function ProductForm({ initialData, mode }: ProductFormProps) {
         });
 
         const colName = v.colour_name.trim() || `Variant ${idx + 1}`;
-        const autoSku = `TGC-${slug.trim().toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8)}-${colName.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5)}-${idx + 1}`;
+        const uniq = Math.random().toString(36).slice(2, 5).toUpperCase();
+        const autoSku = `TGC-${slug.trim().toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8)}-${colName.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5)}-${idx + 1}-${uniq}`;
 
         return {
           id: v.id,
@@ -1389,8 +1460,11 @@ export default function ProductForm({ initialData, mode }: ProductFormProps) {
         };
       });
 
-      const parsedPrice = !isNaN(Number(price)) && Number(price) > 0 ? Math.round(Number(price) * 100) : 0;
+      const fallbackMinPrice = Math.round(minPrice * 100);
+      const parsedPrice = !isNaN(Number(price)) && Number(price) > 0 ? Math.round(Number(price) * 100) : fallbackMinPrice;
       const parsedCompare = comparePrice && !isNaN(Number(comparePrice)) && Number(comparePrice) > 0 ? Math.round(Number(comparePrice) * 100) : null;
+      const finalImages = images.length > 0 ? images : (formattedVariants.find((v) => v.images.length > 0)?.images || []);
+      const finalColours = colours.length > 0 ? colours : formattedVariants.map((v) => v.colour_name);
       const parsedWeight = weight && !isNaN(Number(weight)) && Number(weight) > 0
         ? (weightUnit === 'kg' ? Math.round(Number(weight) * 1000) : Math.round(Number(weight)))
         : 250;
@@ -1411,7 +1485,7 @@ export default function ProductForm({ initialData, mode }: ProductFormProps) {
         subcategory: cleanSubcategory,
         gender,
         fit_type: fitType,
-        images,
+        images: finalImages,
         sizes: activeSizeRows.map(r => r.size_key),
         stock_quantity: finalStock,
         is_featured: isFeatured,
@@ -1436,7 +1510,7 @@ export default function ProductForm({ initialData, mode }: ProductFormProps) {
         work_type: workType || null,
         sleeve: sleeve || null,
         neckline: neckline || null,
-        colours,
+        colours: finalColours,
         age_ranges: ageRanges,
         length_type: lengthType || null,
         set_type: setType || null,
@@ -1821,25 +1895,26 @@ export default function ProductForm({ initialData, mode }: ProductFormProps) {
                 type="button"
                 onClick={() => {
                   const newIndex = variants.length + 1;
-                  const autoCol = `Colour ${newIndex}`;
+                  const preset = PRESET_COLOURS[(newIndex - 1) % PRESET_COLOURS.length];
+                  const uniq = Math.random().toString(36).slice(2, 5).toUpperCase();
                   setVariants((prev) => [
                     ...prev,
                     {
-                      colour_name: autoCol,
-                      colour_hex: '#18181B',
+                      colour_name: preset.name,
+                      colour_hex: preset.hex,
                       images: [],
-                      sizes: ['XS', 'S', 'M', 'L', 'XL', 'XXL'],
+                      sizes: activeSizes.length > 0 ? [...activeSizes] : ['XS', 'S', 'M', 'L', 'XL', 'XXL'],
                       stock_quantity: { XS: 0, S: 5, M: 5, L: 5, XL: 0, XXL: 0 },
-                      sku: `TGC-${slug.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8)}-${autoCol.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5)}`,
+                      sku: `TGC-${slug.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8) || 'ITEM'}-${preset.name.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5)}-${uniq}`,
                       price_override: '',
                     },
                   ]);
-                  addToast(`Added new variant "${autoCol}"`, 'info');
+                  addToast(`Added colour "${preset.name}"`, 'info');
                 }}
                 className="px-3.5 py-2 bg-zinc-900 hover:bg-black text-white text-xs font-bold uppercase tracking-wider rounded transition-all flex items-center gap-1.5 shadow-sm"
               >
                 <Plus className="w-3.5 h-3.5" />
-                Add Colour Variant
+                + Add colour
               </button>
             </div>
 
@@ -1856,19 +1931,17 @@ export default function ProductForm({ initialData, mode }: ProductFormProps) {
                         Variant #{vIdx + 1}: {variant.colour_name || 'Unnamed Colour'}
                       </span>
                     </div>
-                    {variants.length > 1 && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setVariants((prev) => prev.filter((_, i) => i !== vIdx));
-                          addToast(`Removed variant "${variant.colour_name}"`, 'info');
-                        }}
-                        className="text-zinc-400 hover:text-brand-red text-xs font-bold uppercase flex items-center gap-1 transition-colors"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                        Remove
-                      </button>
-                    )}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setVariants((prev) => prev.filter((_, i) => i !== vIdx));
+                        addToast(`Removed variant "${variant.colour_name}"`, 'info');
+                      }}
+                      className="text-zinc-400 hover:text-brand-red text-xs font-bold uppercase flex items-center gap-1 transition-colors"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                      Remove
+                    </button>
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -1957,6 +2030,102 @@ export default function ProductForm({ initialData, mode }: ProductFormProps) {
                         min="0"
                       />
                     </div>
+                  </div>
+
+                  {/* Quick Colour Selector Swatches */}
+                  <div className="space-y-1.5">
+                    <label className="text-[10px] uppercase font-bold text-zinc-500 tracking-wider block">
+                      Quick Colour Selector (click a swatch or type below)
+                    </label>
+                    <div className="flex flex-wrap gap-1.5">
+                      {PRESET_COLOURS.map((preset) => {
+                        const isSelected = variant.colour_hex?.toLowerCase() === preset.hex.toLowerCase();
+                        return (
+                          <button
+                            key={preset.name}
+                            type="button"
+                            title={preset.name}
+                            onClick={() => {
+                              setVariants((prev) =>
+                                prev.map((v, i) =>
+                                  i === vIdx
+                                    ? { ...v, colour_name: preset.name, colour_hex: preset.hex }
+                                    : v
+                                )
+                              );
+                            }}
+                            className={`flex items-center gap-1.5 px-2 py-1 rounded-full border text-[11px] transition-all ${
+                              isSelected
+                                ? 'border-zinc-950 bg-zinc-900 text-white font-semibold'
+                                : 'border-zinc-200 bg-white text-zinc-700 hover:border-zinc-400'
+                            }`}
+                          >
+                            <span
+                              className="w-3 h-3 rounded-full border border-zinc-300 shrink-0"
+                              style={{ backgroundColor: preset.hex }}
+                            />
+                            {preset.name}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {/* Per-Colour Image Uploader (multiple, drag to reorder, first = main) */}
+                  <div className="space-y-2 pt-2 border-t border-zinc-200/80">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[10px] uppercase font-bold text-zinc-500 tracking-wider">
+                        Images for {variant.colour_name || `Colour #${vIdx + 1}`} ({variant.images.length}) — drag to reorder, 1st = main
+                      </span>
+                      <label className="cursor-pointer inline-flex items-center gap-1.5 px-3 py-1.5 bg-zinc-900 hover:bg-black text-white text-[11px] font-bold uppercase tracking-wider rounded transition-colors">
+                        <Upload className="w-3 h-3" />
+                        {uploadingVariantIdx === vIdx ? 'Uploading...' : 'Upload Images'}
+                        <input
+                          type="file"
+                          accept="image/jpeg,image/png,image/webp"
+                          multiple
+                          onChange={(e) => handleVariantImageUpload(vIdx, e)}
+                          className="hidden"
+                        />
+                      </label>
+                    </div>
+                    {variant.images.length > 0 ? (
+                      <div className="grid grid-cols-3 sm:grid-cols-6 gap-2.5">
+                        {variant.images.map((imgUrl, imgIdx) => (
+                          <div
+                            key={`${imgUrl}-${imgIdx}`}
+                            draggable
+                            onDragStart={() => setVariantDrag({ vIdx, imgIdx })}
+                            onDragOver={(e) => e.preventDefault()}
+                            onDrop={() => handleVariantImageDrop(vIdx, imgIdx)}
+                            className="relative group aspect-[3/4] rounded border border-zinc-200 bg-white overflow-hidden cursor-grab active:cursor-grabbing"
+                          >
+                            <img
+                              src={imgUrl}
+                              alt={`${variant.colour_name} ${imgIdx + 1}`}
+                              className="w-full h-full object-cover"
+                            />
+                            {imgIdx === 0 && (
+                              <span className="absolute top-1 left-1 px-1.5 py-0.5 bg-zinc-900/85 text-white text-[9px] font-bold uppercase rounded">
+                                Main
+                              </span>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => removeVariantImage(vIdx, imgIdx)}
+                              className="absolute top-1 right-1 w-5 h-5 rounded-full bg-black/70 text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity"
+                              title="Remove image"
+                            >
+                              <X className="w-3 h-3" />
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    ) : (
+                      <p className="text-[11px] text-zinc-400 italic">
+                        No colour-specific images uploaded yet (falls back to main Product Media if left empty).
+                      </p>
+                    )}
                   </div>
 
                   {/* Per-Variant Size Stock Breakdown */}

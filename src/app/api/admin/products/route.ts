@@ -107,10 +107,6 @@ export async function POST(request: Request) {
     const validationResult = adminProductSchema.safeParse(body);
     if (!validationResult.success) {
       console.error('Admin product creation validation error:', JSON.stringify(validationResult.error.format()));
-      // Server-side cleanup of Cloudinary uploads if request validation fails
-      if (body.images) {
-        await cleanupCloudinaryAssets(body.images);
-      }
       const firstIssue = validationResult.error.issues[0]?.message || 'Invalid product details';
       return NextResponse.json(
         { error: firstIssue, details: validationResult.error.format() },
@@ -160,10 +156,20 @@ export async function POST(request: Request) {
 
     return NextResponse.json({ success: true, product: newProduct });
   } catch (error: any) {
-    console.error('Admin products POST exception:', error);
-    // Server-side Cloudinary cleanup on Neon DB failure
-    if (requestBody && requestBody.images) {
-      await cleanupCloudinaryAssets(requestBody.images);
+    const pgErr = error?.cause || error;
+    console.error('Admin products POST exception:', {
+      message: error?.message,
+      code: pgErr?.code,
+      column: pgErr?.column,
+      constraint: pgErr?.constraint,
+      detail: pgErr?.detail,
+    });
+    if (pgErr?.code === '23505') {
+      const isSlug = String(pgErr?.constraint || pgErr?.detail || '').includes('slug');
+      return NextResponse.json(
+        { error: isSlug ? 'A product with this slug already exists' : 'Duplicate SKU or unique constraint conflict' },
+        { status: 409 }
+      );
     }
     return NextResponse.json(
       { error: 'Failed to create product in database' },

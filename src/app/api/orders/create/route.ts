@@ -474,6 +474,7 @@ export async function POST(request: Request) {
       id: string;
       name: string;
       size: string;
+      color?: string;
       quantity: number;
       price: number;
       image: string;
@@ -544,6 +545,7 @@ export async function POST(request: Request) {
         id: dbProd.id,
         name: dbProd.name,
         size: canonicalSize,
+        ...(item.color ? { color: item.color } : {}),
         quantity: item.quantity,
         price: itemUnitPrice, // stored in paise
         image: firstImage,
