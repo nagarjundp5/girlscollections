@@ -375,6 +375,8 @@ export const userCarts = pgTable('user_carts', {
   items: jsonb('items').$type<Array<{
     productId: string;
     size: string;
+    colour?: string;
+    gender?: string;
     quantity: number;
     price: number;
     title: string;

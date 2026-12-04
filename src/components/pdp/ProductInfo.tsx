@@ -3,6 +3,8 @@
 import React, { useState, useRef, useMemo } from 'react';
 import { Product } from '@/data/shopData';
 import { useShop } from '@/context/ShopContext';
+import { useAuthSession } from '@/context/AuthContext';
+import CheckoutAuthGate from '@/components/CheckoutAuthGate';
 import { useToast } from '@/components/ToastContainer';
 import { useRouter } from 'next/navigation';
 import {
@@ -44,7 +46,9 @@ export const ProductInfo: React.FC<ProductInfoProps> = ({
 }) => {
   const router = useRouter();
   const { addToCart, setIsCartOpen } = useShop();
+  const { isSignedIn } = useAuthSession();
   const { addToast } = useToast();
+  const [showGate, setShowGate] = useState(false);
 
   const [sizeError, setSizeError] = useState(false);
   const [isShaking, setIsShaking] = useState(false);
@@ -148,7 +152,11 @@ export const ProductInfo: React.FC<ProductInfoProps> = ({
     haptic('tap');
     addToCart(product, selectedSize, activeColorName, quantity);
     setIsCartOpen(false);
-    router.push('/checkout');
+    if (!isSignedIn) {
+      setShowGate(true);
+    } else {
+      router.push('/checkout');
+    }
   };
 
   // Copy TGC10 coupon
@@ -628,6 +636,27 @@ export const ProductInfo: React.FC<ProductInfoProps> = ({
         isOpen={sizeChartOpen}
         onClose={() => setSizeChartOpen(false)}
         target={product.target}
+      />
+      <CheckoutAuthGate
+        isOpen={showGate}
+        onClose={() => setShowGate(false)}
+        returnTo="/checkout"
+        featuredItem={
+          selectedSize
+            ? {
+                id: product.id,
+                name: product.name,
+                slug: product.slug,
+                price: activePrice > 10000 ? activePrice : activePrice * 100,
+                image: product.images?.[0] || '',
+                size: selectedSize,
+                colour: activeColorName,
+                gender: product.target || (product as any).gender,
+                quantity,
+                stock_quantity: (product as any).stock_quantity,
+              }
+            : null
+        }
       />
     </div>
   );

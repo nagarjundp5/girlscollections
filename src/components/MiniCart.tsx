@@ -3,9 +3,11 @@
 import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { X, Plus, Minus, Trash2, ShoppingBag, Tag, ArrowRight } from 'lucide-react';
 import { useCartStore } from '../lib/cartStore';
+import { useAuthSession } from '@/context/AuthContext';
+import CheckoutAuthGate from '@/components/CheckoutAuthGate';
 import { getOptimizedImageUrl } from '@/lib/cloudinary';
 import { toast } from '@/lib/toast';
 import { motion } from 'framer-motion';
@@ -14,6 +16,9 @@ const FREE_SHIPPING_THRESHOLD = 99900; // ₹999 in paise
 
 export default function MiniCart() {
   const pathname = usePathname();
+  const router = useRouter();
+  const { isSignedIn } = useAuthSession();
+  const [showGate, setShowGate] = useState(false);
   const items = useCartStore((state) => state.items);
   const isOpen = useCartStore((state) => state.isOpen);
   const setIsOpen = useCartStore((state) => state.setIsOpen);
@@ -345,13 +350,20 @@ export default function MiniCart() {
 
             {/* CTAs */}
             <div className="space-y-2 pt-1">
-              <Link
-                href="/checkout"
-                onClick={() => setIsOpen(false)}
-                className="w-full bg-white hover:bg-zinc-200 text-black py-4 font-bold uppercase tracking-[0.2em] text-xs transition-colors flex items-center justify-center gap-2 block text-center"
+              <button
+                type="button"
+                onClick={() => {
+                  setIsOpen(false);
+                  if (!isSignedIn) {
+                    setShowGate(true);
+                  } else {
+                    router.push('/checkout');
+                  }
+                }}
+                className="w-full bg-white hover:bg-zinc-200 text-black py-4 font-bold uppercase tracking-[0.2em] text-xs transition-colors flex items-center justify-center gap-2 cursor-pointer"
               >
                 PROCEED TO CHECKOUT <ArrowRight className="w-4 h-4" />
-              </Link>
+              </button>
 
               <Link
                 href="/cart"
@@ -364,6 +376,11 @@ export default function MiniCart() {
           </div>
         )}
       </aside>
+      <CheckoutAuthGate
+        isOpen={showGate}
+        onClose={() => setShowGate(false)}
+        returnTo="/checkout"
+      />
     </>
   );
 }

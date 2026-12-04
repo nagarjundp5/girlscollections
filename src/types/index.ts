@@ -280,6 +280,8 @@ export interface CartItem {
   compare_price?: number;
   image: string;
   size: string;
+  colour?: string;
+  gender?: string;
   size_key?: string;
   size_label?: string;
   quantity: number;

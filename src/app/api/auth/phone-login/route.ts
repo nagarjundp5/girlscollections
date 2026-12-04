@@ -154,56 +154,49 @@ export async function POST(req: Request) {
 
   const e164Phone = formatToE164(rawCc || '+91', rawPhone);
 
-  // STAGE: db-lookup & neon-upsert (Pure Phone OTP via Neon & tgc_session, decoupled from Clerk)
+  // STAGE: db-upsert (Atomic, idempotent phone upsert in Neon)
   let userId: string;
   let isNewUser = false;
   let onboardingCompleted = false;
+  let needsProfile = false;
   const now = new Date();
-  const nameFromPayload = `${firstName} ${lastName}`.trim();
   let finalName = 'Customer';
 
   try {
-    const [existingNeonUser] = await db
-      .select()
-      .from(schema.users)
-      .where(eq(schema.users.phone, e164Phone))
-      .limit(1);
+    const generatedId = `usr_${Date.now().toString(36)}${Math.random().toString(36).substring(2, 8)}`;
 
-    if (existingNeonUser) {
-      userId = existingNeonUser.id;
-      finalName = existingNeonUser.name || nameFromPayload || 'Customer';
-      onboardingCompleted = existingNeonUser.onboarding_completed || false;
-      isNewUser = false;
-
-      await db
-        .update(schema.users)
-        .set({
+    const [upsertedUser] = await db
+      .insert(schema.users)
+      .values({
+        id: generatedId,
+        phone: e164Phone,
+        phone_verified: true,
+        phone_verified_at: now,
+        name: 'Customer',
+        auth_provider: 'phone',
+        onboarding_completed: false,
+        notifications_opt_in: true,
+        created_at: now,
+        last_active_at: now,
+      })
+      .onConflictDoUpdate({
+        target: schema.users.phone,
+        set: {
           phone_verified: true,
           phone_verified_at: now,
           last_active_at: now,
-        })
-        .where(eq(schema.users.id, existingNeonUser.id));
-    } else {
-      isNewUser = true;
-      onboardingCompleted = false;
-      userId = `usr_${Date.now().toString(36)}${Math.random().toString(36).substring(2, 8)}`;
-      finalName = nameFromPayload || 'Customer';
+        },
+      })
+      .returning();
 
-      await db
-        .insert(schema.users)
-        .values({
-          id: userId,
-          phone: e164Phone,
-          phone_verified: true,
-          phone_verified_at: now,
-          name: finalName,
-          auth_provider: 'phone',
-          onboarding_completed: false,
-          notifications_opt_in: true,
-          created_at: now,
-          last_active_at: now,
-        });
-    }
+    userId = upsertedUser.id;
+    finalName = upsertedUser.name || 'Customer';
+    onboardingCompleted = upsertedUser.onboarding_completed || false;
+    isNewUser = userId === generatedId;
+    needsProfile =
+      !upsertedUser.name ||
+      upsertedUser.name === 'Customer' ||
+      upsertedUser.name === 'Valued Customer';
   } catch (dbErr: any) {
     console.warn(`[phone-login] stage=db-upsert error=${dbErr?.message || 'Database operation failed'}`);
     return makeErrorResponse('DATABASE_ERROR', 'Failed to save phone verification.', 500, 'db-upsert');
@@ -225,11 +218,22 @@ export async function POST(req: Request) {
     return makeErrorResponse('SESSION_CREATION_FAILED', 'Failed to establish login session.', 500, 'issue-session');
   }
 
-  // Validate returnTo: same-origin relative path only
-  let safeReturnTo = '/';
-  if (returnToPath && returnToPath.startsWith('/') && !returnToPath.startsWith('//') && !returnToPath.includes('\\')) {
-    safeReturnTo = returnToPath;
+  // Validate returnTo: same-origin relative path only; never redirect to /cart
+  const cookieReturnTo = cookies().get('tgc_auth_return_to')?.value;
+  const candidateReturnTo = returnToPath || cookieReturnTo || '';
+  let safeReturnTo = '/checkout';
+  if (
+    candidateReturnTo &&
+    candidateReturnTo.startsWith('/') &&
+    !candidateReturnTo.startsWith('//') &&
+    !candidateReturnTo.includes('\\') &&
+    candidateReturnTo !== '/cart'
+  ) {
+    safeReturnTo = candidateReturnTo;
   }
+
+  // Clear short-lived returnTo cookie
+  cookies().set('tgc_auth_return_to', '', { path: '/', maxAge: 0 });
 
   // Invalidate Redis user session cache for /api/auth/me
   const { invalidateUserCache } = await import('@/lib/user-cache');
@@ -238,6 +242,7 @@ export async function POST(req: Request) {
   return NextResponse.json({
     success: true,
     isNewUser,
+    needsProfile,
     onboarding_completed: onboardingCompleted,
     returnTo: safeReturnTo,
     user: {

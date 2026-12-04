@@ -3,8 +3,11 @@
 import React, { useState, useEffect } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useShop } from '@/context/ShopContext';
+import { useAuthSession } from '@/context/AuthContext';
+import CheckoutAuthGate from '@/components/CheckoutAuthGate';
 import { resolveBagDepartment, isKidsItem } from '@/lib/division';
 import {
   CloseIcon,
@@ -22,6 +25,9 @@ import { ProductCard } from '@/components/ProductCard';
 const memoryRecommendedCache: Record<string, any[]> = {};
 
 export const CartDrawer: React.FC = () => {
+  const router = useRouter();
+  const { isSignedIn } = useAuthSession();
+  const [showGate, setShowGate] = useState(false);
   const {
     cart,
     isCartOpen,
@@ -193,6 +199,7 @@ export const CartDrawer: React.FC = () => {
   }, 0);
 
   return (
+    <>
     <AnimatePresence>
       {isCartOpen && (
         <div className="fixed inset-0 z-[110] overflow-hidden select-none">
@@ -585,12 +592,16 @@ export const CartDrawer: React.FC = () => {
                   </div>
 
                   {/* Primary Checkout Button: 48px+ warm rose-pink var(--cta) */}
-                  <Link
-                    href="/checkout"
-                    scroll={true}
+                  <button
+                    type="button"
                     onClick={() => {
                       haptic('success');
                       setIsCartOpen(false);
+                      if (!isSignedIn) {
+                        setShowGate(true);
+                      } else {
+                        router.push('/checkout');
+                      }
                     }}
                     className="w-full min-h-[48px] py-3 rounded-[12px] bg-[var(--cta)] hover:bg-[var(--cta-hover)] text-white text-sm font-sans font-bold uppercase tracking-[0.14em] flex items-center justify-center space-x-2 transition-transform active:scale-[0.96] cursor-pointer"
                   >
@@ -601,7 +612,7 @@ export const CartDrawer: React.FC = () => {
                       )}
                     </span>
                     <ArrowRight className="w-4 h-4 text-white ml-1" />
-                  </Link>
+                  </button>
 
                   {/* Secondary: Continue Shopping outlined 44px */}
                   <button
@@ -633,6 +644,12 @@ export const CartDrawer: React.FC = () => {
         </div>
       )}
     </AnimatePresence>
+    <CheckoutAuthGate
+      isOpen={showGate}
+      onClose={() => setShowGate(false)}
+      returnTo="/checkout"
+    />
+  </>
   );
 };
 

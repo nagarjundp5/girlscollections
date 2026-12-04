@@ -38,11 +38,85 @@ interface ShopContextType {
 }
 
 const FREE_SHIPPING_LIMIT = 1999; // ₹1,999 free shipping threshold
+const GUEST_CART_KEY = 'tgc_cart_v2';
+const LEGACY_GUEST_CART_KEY = 'tgc_cart';
+
+function toCartStoreItems(cartItems: CartItem[], stockOverrides?: Record<string, number>) {
+  return cartItems.map((item) => {
+    const matchingSize = (item.product.sizes || []).find(
+      (s: any) => (typeof s === 'string' ? s : s.size) === item.selectedSize
+    ) as any;
+    const unitPriceRupees = matchingSize?.price || item.product.price;
+    const priceInPaise = unitPriceRupees > 10000 ? unitPriceRupees : unitPriceRupees * 100;
+    const overrideStock = stockOverrides?.[`${item.product.id}::${item.selectedSize}`];
+    const prodStock = ((item.product as any).stock_quantity as Record<string, number> | undefined)?.[item.selectedSize];
+    const availableStock =
+      overrideStock !== undefined
+        ? overrideStock
+        : prodStock !== undefined
+        ? Number(prodStock)
+        : matchingSize?.inStock !== false
+        ? 10
+        : 0;
+
+    return {
+      id: item.product.id,
+      name: item.product.name,
+      slug: item.product.slug,
+      price: priceInPaise,
+      image: item.product.images?.[0] || '',
+      size: item.selectedSize,
+      colour: item.selectedColor || 'Standard',
+      gender: item.product.target || (item.product as any).gender,
+      quantity: item.quantity,
+      stock_quantity: { [item.selectedSize]: availableStock },
+    };
+  });
+}
+
+function neonItemsToShopCart(
+  neonItems: Array<{
+    productId: string;
+    size: string;
+    colour?: string;
+    gender?: string;
+    quantity: number;
+    price: number;
+    title: string;
+    image: string;
+    slug?: string;
+  }>,
+  stockMap?: Record<string, number>
+): CartItem[] {
+  return neonItems.map((ni) => {
+    const colour = ni.colour || 'Standard';
+    const available = stockMap?.[`${ni.productId}::${ni.size}`] ?? 10;
+    return {
+      id: `${ni.productId}-${ni.size}-${colour}`,
+      selectedSize: ni.size,
+      selectedColor: colour,
+      quantity: ni.quantity,
+      product: {
+        id: ni.productId,
+        name: ni.title,
+        slug: ni.slug || ni.productId,
+        description: '',
+        price: ni.price, // in paise
+        category: ni.gender || 'women',
+        gender: ni.gender || 'women',
+        images: ni.image ? [ni.image] : [],
+        sizes: [ni.size],
+        stock_quantity: { [ni.size]: available },
+        is_featured: false,
+      } as unknown as Product,
+    };
+  });
+}
 
 const ShopContext = createContext<ShopContextType | undefined>(undefined);
 
 export const ShopProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const { isSignedIn, isLoaded: authLoaded } = useAuthSession();
+  const { isSignedIn, isLoaded: authLoaded, user } = useAuthSession();
   const { addToast } = useToast();
   const [cart, setCart] = useState<CartItem[]>([]);
   const [wishlist, setWishlist] = useState<string[]>([]);
@@ -50,16 +124,49 @@ export const ShopProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [quickViewProduct, setQuickViewProduct] = useState<Product | null>(null);
   const syncTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const wishlistTimersRef = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
-  const hasHydratedRef = useRef(false);
+  const isLocalHydratedRef = useRef(false);
+  const mergedForUserRef = useRef<string | null>(null);
 
-  // Load cart and wishlist from localStorage on initial render
+  // 1. Hydrate guest cart & wishlist from localStorage BEFORE any write effect runs
   useEffect(() => {
+    let initialCart: CartItem[] = [];
     try {
-      const savedCart = localStorage.getItem('tgc_cart');
-      if (savedCart) {
-        setCart(JSON.parse(savedCart));
+      const savedV2 = localStorage.getItem(GUEST_CART_KEY);
+      const savedLegacy = !savedV2 ? localStorage.getItem(LEGACY_GUEST_CART_KEY) : null;
+      const rawCart = savedV2 || savedLegacy;
+      if (rawCart) {
+        const parsed = JSON.parse(rawCart);
+        if (Array.isArray(parsed)) {
+          initialCart = parsed;
+        }
       }
+
+      // Fallback: if localStorage tgc_cart_v2 was empty, check Zustand persisted tgc-cart-storage
+      if (initialCart.length === 0) {
+        const zustandItems = useCartStore.getState().items;
+        if (Array.isArray(zustandItems) && zustandItems.length > 0) {
+          initialCart = zustandItems.map((zi) => ({
+            id: `${zi.id}-${zi.size}-${zi.colour || 'Standard'}`,
+            selectedSize: zi.size,
+            selectedColor: zi.colour || 'Standard',
+            quantity: zi.quantity,
+            product: {
+              id: zi.id,
+              name: zi.name,
+              slug: zi.slug,
+              description: '',
+              price: zi.price,
+              category: zi.gender || 'women',
+              gender: zi.gender || 'women',
+              images: zi.image ? [zi.image] : [],
+              sizes: [zi.size],
+              stock_quantity: zi.stock_quantity || { [zi.size]: 10 },
+              is_featured: false,
+            } as unknown as Product,
+          }));
+        }
+      }
+
       const savedWishlist = localStorage.getItem('tgc_wishlist');
       if (savedWishlist) {
         setWishlist(JSON.parse(savedWishlist));
@@ -67,40 +174,36 @@ export const ShopProvider: React.FC<{ children: React.ReactNode }> = ({ children
     } catch (e) {
       console.error('Failed to parse cart/wishlist from localStorage', e);
     }
+
+    isLocalHydratedRef.current = true;
+    setCart(initialCart);
+    useCartStore.setState({
+      items: toCartStoreItems(initialCart),
+      hasHydrated: true,
+    });
   }, []);
 
-  // Sync ShopContext cart to both localStorage and useCartStore (the single source of truth for checkout)
+  // 2. Sync ShopContext cart -> localStorage (guest) + useCartStore + debounced Neon sync (signed in)
   useEffect(() => {
+    if (!isLocalHydratedRef.current) return;
+
     try {
-      localStorage.setItem('tgc_cart', JSON.stringify(cart));
+      const cartStoreItems = toCartStoreItems(cart);
 
-      // Sync to useCartStore so checkout and cart pages read the exact same items
-      const cartStoreItems = cart.map((item) => {
-        const matchingSize = (item.product.sizes || []).find((s: any) => (typeof s === 'string' ? s : s.size) === item.selectedSize) as any;
-        const unitPriceRupees = matchingSize?.price || item.product.price;
-        const availableStock = matchingSize?.inStock !== false ? 10 : 0;
-
-        return {
-          id: item.product.id,
-          name: item.product.name,
-          slug: item.product.slug,
-          price: unitPriceRupees > 10000 ? unitPriceRupees : unitPriceRupees * 100, // ensure price in paise
-          image: item.product.images[0] || '',
-          size: item.selectedSize,
-          quantity: item.quantity,
-          stock_quantity: { [item.selectedSize]: availableStock },
-        };
-      });
+      if (!isSignedIn) {
+        localStorage.setItem(GUEST_CART_KEY, JSON.stringify(cart));
+      }
 
       useCartStore.setState({ items: cartStoreItems, hasHydrated: true });
 
-      // Debounced DB sync (1.5s) for logged-in users only
-      if (isSignedIn && hasHydratedRef.current) {
+      if (isSignedIn) {
         if (syncTimerRef.current) clearTimeout(syncTimerRef.current);
         syncTimerRef.current = setTimeout(() => {
           const payloadItems = cartStoreItems.map((ci) => ({
             productId: ci.id,
             size: ci.size,
+            colour: ci.colour || 'Standard',
+            gender: ci.gender,
             quantity: ci.quantity,
             price: ci.price,
             title: ci.name,
@@ -112,13 +215,93 @@ export const ShopProvider: React.FC<{ children: React.ReactNode }> = ({ children
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ items: payloadItems }),
           }).catch(() => {});
-        }, 1500);
+        }, 800);
       }
-      hasHydratedRef.current = true;
     } catch (e) {
-      console.error('Failed to save cart to localStorage', e);
+      console.error('Failed to sync cart', e);
     }
   }, [cart, isSignedIn]);
+
+  // 3. On login: merge guest localStorage cart into Neon cart inside one transaction, then clear guest key
+  useEffect(() => {
+    if (!authLoaded || !isSignedIn || !user?.id) {
+      if (authLoaded && !isSignedIn) {
+        mergedForUserRef.current = null;
+      }
+      return;
+    }
+    if (mergedForUserRef.current === user.id) return;
+    mergedForUserRef.current = user.id;
+
+    let cancelled = false;
+    (async () => {
+      try {
+        let guestShopItems: CartItem[] = [];
+        try {
+          const raw = localStorage.getItem(GUEST_CART_KEY) || localStorage.getItem(LEGACY_GUEST_CART_KEY);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (Array.isArray(parsed)) guestShopItems = parsed;
+          }
+        } catch {}
+
+        const guestStorePayload = toCartStoreItems(guestShopItems).map((ci) => ({
+          productId: ci.id,
+          size: ci.size,
+          colour: ci.colour || 'Standard',
+          gender: ci.gender,
+          quantity: ci.quantity,
+          price: ci.price,
+          title: ci.name,
+          image: ci.image,
+          slug: ci.slug,
+        }));
+
+        if (guestStorePayload.length > 0) {
+          const res = await fetch('/api/cart/merge', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ guestItems: guestStorePayload }),
+          });
+          if (res.ok && !cancelled) {
+            const data = await res.json();
+            const mergedShopCart = neonItemsToShopCart(data.items || [], data.stockMap);
+            setCart(mergedShopCart);
+            useCartStore.setState({
+              items: toCartStoreItems(mergedShopCart, data.stockMap),
+              hasHydrated: true,
+            });
+            try {
+              localStorage.removeItem(GUEST_CART_KEY);
+              localStorage.removeItem(LEGACY_GUEST_CART_KEY);
+            } catch {}
+            if (Array.isArray(data.droppedItems) && data.droppedItems.length > 0) {
+              addToast(`Removed out-of-stock item(s): ${data.droppedItems.join(', ')}`, 'error');
+            }
+          }
+        } else {
+          const res = await fetch('/api/cart');
+          if (res.ok && !cancelled) {
+            const data = await res.json();
+            if (Array.isArray(data.items) && data.items.length > 0) {
+              const loadedShopCart = neonItemsToShopCart(data.items);
+              setCart(loadedShopCart);
+              useCartStore.setState({
+                items: toCartStoreItems(loadedShopCart),
+                hasHydrated: true,
+              });
+            }
+          }
+        }
+      } catch (err) {
+        console.warn('[ShopContext] Cart merge/load warning:', err);
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [authLoaded, isSignedIn, user?.id, addToast]);
 
   // Sync wishlist with Firestore when signed in (merge guest localStorage list then clear it)
   useEffect(() => {

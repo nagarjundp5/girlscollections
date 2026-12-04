@@ -3,9 +3,12 @@
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import NextImage from 'next/image';
+import { useRouter } from 'next/navigation';
 import { Plus, Minus, Trash2, Tag, ShoppingBag, ArrowRight, ArrowLeft, Truck, ShieldCheck, Check, Heart, RotateCcw, CreditCard } from 'lucide-react';
 import { useCartStore } from '@/lib/cartStore';
 import { useShop } from '@/context/ShopContext';
+import { useAuthSession } from '@/context/AuthContext';
+import CheckoutAuthGate from '@/components/CheckoutAuthGate';
 import { dbService } from '@/lib/db';
 import { getOptimizedImageUrl } from '@/lib/cloudinary';
 import { toast } from '@/lib/toast';
@@ -20,7 +23,10 @@ import { haptic } from '@/lib/haptics';
 import ImportantOrderTerms from '@/components/ImportantOrderTerms';
 
 export default function CartPage() {
+  const router = useRouter();
+  const { isSignedIn } = useAuthSession();
   const items = useCartStore((state) => state.items);
+  const hasHydrated = useCartStore((state) => state.hasHydrated);
   const addItem = useCartStore((state) => state.addItem);
   const updateQuantity = useCartStore((state) => state.updateQuantity);
   const removeItem = useCartStore((state) => state.removeItem);
@@ -29,6 +35,7 @@ export default function CartPage() {
   const applyDiscount = useCartStore((state) => state.applyDiscount);
   const { toggleWishlist } = useShop();
 
+  const [showGate, setShowGate] = useState(false);
   const [promoInput, setPromoInput] = useState('');
   const [storeSettings, setStoreSettings] = useState<StoreSettings | null>(null);
   const [loadingSettings, setLoadingSettings] = useState(true);
@@ -141,6 +148,21 @@ export default function CartPage() {
       });
     return () => controller.abort();
   }, [bagDepartment, cartIdsKey]);
+
+  if (!hasHydrated) {
+    return (
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 animate-pulse space-y-6">
+        <div className="h-8 w-44 bg-[#E8DCC8]/60 rounded-lg" />
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
+          <div className="lg:col-span-7 space-y-4">
+            <div className="h-36 bg-white rounded-2xl border border-[#EADFD6]" />
+            <div className="h-36 bg-white rounded-2xl border border-[#EADFD6]" />
+          </div>
+          <div className="lg:col-span-5 h-72 bg-white rounded-2xl border border-[#EADFD6]" />
+        </div>
+      </div>
+    );
+  }
 
   if (items.length === 0) {
     return (
@@ -475,15 +497,21 @@ export default function CartPage() {
             </div>
 
             {/* Checkout CTA */}
-            <Link
-              href="/checkout"
-              scroll={true}
-              onClick={() => haptic('success')}
-              className="w-full min-h-[48px] bg-[var(--cta)] hover:bg-[var(--cta-hover)] text-white text-center py-3.5 rounded-[12px] font-bold uppercase tracking-[0.14em] text-sm transition-transform active:scale-[0.96] flex items-center justify-center gap-2 group"
+            <button
+              type="button"
+              onClick={() => {
+                haptic('success');
+                if (!isSignedIn) {
+                  setShowGate(true);
+                } else {
+                  router.push('/checkout');
+                }
+              }}
+              className="w-full min-h-[48px] bg-[var(--cta)] hover:bg-[var(--cta-hover)] text-white text-center py-3.5 rounded-[12px] font-bold uppercase tracking-[0.14em] text-sm transition-transform active:scale-[0.96] flex items-center justify-center gap-2 group cursor-pointer"
             >
               <span>Checkout · ₹{(finalTotal / 100).toLocaleString('en-IN', { minimumFractionDigits: 0 })}</span>
               <ArrowRight className="w-4 h-4 text-white group-hover:translate-x-1 transition-transform" />
-            </Link>
+            </button>
 
             {/* Trust Strip */}
             <div className="grid grid-cols-2 gap-2 pt-2 border-t border-zariGold/10 text-[11px] text-navy/80">
@@ -561,16 +589,27 @@ export default function CartPage() {
             ₹{(finalTotal / 100).toLocaleString('en-IN', { minimumFractionDigits: 0 })}
           </span>
         </div>
-        <Link
-          href="/checkout"
-          scroll={true}
-          onClick={() => haptic('success')}
-          className="flex-1 min-h-[48px] bg-[var(--cta)] hover:bg-[var(--cta-hover)] text-white rounded-[12px] font-bold uppercase tracking-[0.12em] text-sm flex items-center justify-center gap-2 transition-transform active:scale-[0.96]"
+        <button
+          type="button"
+          onClick={() => {
+            haptic('success');
+            if (!isSignedIn) {
+              setShowGate(true);
+            } else {
+              router.push('/checkout');
+            }
+          }}
+          className="flex-1 min-h-[48px] bg-[var(--cta)] hover:bg-[var(--cta-hover)] text-white rounded-[12px] font-bold uppercase tracking-[0.12em] text-sm flex items-center justify-center gap-2 transition-transform active:scale-[0.96] cursor-pointer"
         >
           <span>Checkout · ₹{(finalTotal / 100).toLocaleString('en-IN', { minimumFractionDigits: 0 })}</span>
           <ArrowRight className="w-4 h-4" />
-        </Link>
+        </button>
       </div>
+      <CheckoutAuthGate
+        isOpen={showGate}
+        onClose={() => setShowGate(false)}
+        returnTo="/checkout"
+      />
     </div>
   );
 }

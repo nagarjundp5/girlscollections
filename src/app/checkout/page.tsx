@@ -22,6 +22,7 @@ import { useCartStore } from '@/lib/cartStore';
 import { getOptimizedImageUrl } from '@/lib/cloudinary';
 import { useToast } from '@/components/ToastContainer';
 import { useAuthSession } from '@/context/AuthContext';
+import CheckoutAuthGate from '@/components/CheckoutAuthGate';
 import { ButterflyMotif } from '@/components/ui/Motifs';
 import { useLocationAutofill } from '@/hooks/useLocationAutofill';
 import { siteConfig } from '@/lib/siteConfig';
@@ -811,6 +812,22 @@ export default function CheckoutPage() {
     return null;
   }
 
+  // Guard: guests never see the checkout form; show the mobile login gate
+  if (!isSignedIn && currentStep !== 3) {
+    return (
+      <div className="min-h-screen bg-[#FAF6EE] px-4 py-8">
+        <CheckoutAuthGate
+          isOpen={true}
+          dismissible={false}
+          returnTo="/checkout"
+          onAuthenticated={() => {
+            router.refresh();
+          }}
+        />
+      </div>
+    );
+  }
+
   const { subtotal, discount, shippingCharge, expressAvailable, expressCharge, total } =
     calculateTotalBreakdown();
   const formattedTotal = (total / 100).toLocaleString('en-IN');
@@ -1131,16 +1148,18 @@ export default function CheckoutPage() {
                           <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
                           <span>+91 {formData.phone}</span>
                         </div>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setVerifiedPhone(null);
-                            setVerifiedPhoneToken(null);
-                          }}
-                          className="text-xs font-medium text-[#4A111E] underline min-h-[36px] px-2 cursor-pointer"
-                        >
-                          Change
-                        </button>
+                        {user?.authProvider !== 'phone' && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setVerifiedPhone(null);
+                              setVerifiedPhoneToken(null);
+                            }}
+                            className="text-xs font-medium text-[#4A111E] underline min-h-[36px] px-2 cursor-pointer"
+                          >
+                            Change
+                          </button>
+                        )}
                       </div>
                     ) : (
                       <div className="flex gap-2">

@@ -11,6 +11,8 @@ import { rateLimitCheckoutFlow } from '@/lib/rateLimit';
 const cartItemSchema = z.object({
   productId: z.string().min(1),
   size: z.string().min(1),
+  colour: z.string().optional().default('Standard'),
+  gender: z.string().optional(),
   quantity: z.number().int().min(1).max(20),
   price: z.number().min(0),
   title: z.string().min(1),

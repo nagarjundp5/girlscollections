@@ -103,23 +103,53 @@ export function AuthSessionProvider({ children }: { children: React.ReactNode })
   const [enteredName, setEnteredName] = useState('');
   const [isSubmittingName, setIsSubmittingName] = useState(false);
 
-  // Merge Guest Bag on Login
+  // Merge Guest Bag on Login (delegates to transactional /api/cart/merge)
   const mergeGuestBagOnLogin = useCallback(async () => {
     try {
       const currentItems = useCartStore.getState().items;
       if (!currentItems || currentItems.length === 0) return;
 
-      const res = await fetch('/api/bag/sync', {
+      const guestItems = currentItems.map((ci) => ({
+        productId: ci.id,
+        size: ci.size,
+        colour: ci.colour || 'Standard',
+        gender: ci.gender,
+        quantity: ci.quantity,
+        price: ci.price,
+        title: ci.name,
+        image: ci.image,
+        slug: ci.slug,
+      }));
+
+      const res = await fetch('/api/cart/merge', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ items: currentItems }),
+        body: JSON.stringify({ guestItems }),
       });
 
       if (res.ok) {
         const data = await res.json();
-        if (data.items) {
-          useCartStore.setState({ items: data.items });
+        if (Array.isArray(data.items)) {
+          useCartStore.setState({
+            items: data.items.map((ni: any) => ({
+              id: ni.productId,
+              name: ni.title,
+              slug: ni.slug || ni.productId,
+              price: ni.price,
+              image: ni.image || '',
+              size: ni.size,
+              colour: ni.colour || 'Standard',
+              gender: ni.gender,
+              quantity: ni.quantity,
+              stock_quantity: { [ni.size]: data.stockMap?.[`${ni.productId}::${ni.size}`] ?? 10 },
+            })),
+            hasHydrated: true,
+          });
         }
+        try {
+          localStorage.removeItem('tgc_cart_v2');
+          localStorage.removeItem('tgc_cart');
+        } catch {}
       }
     } catch (e) {
       console.error('Guest bag sync notice:', e);
