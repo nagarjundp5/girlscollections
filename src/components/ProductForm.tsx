@@ -91,18 +91,64 @@ export default function ProductForm({ initialData, mode }: ProductFormProps) {
     return [];
   });
 
+  const buildVariantSku = (baseSlug: string, colourName: string): string => {
+    const prodPart = (baseSlug || 'PRODUCT')
+      .toUpperCase()
+      .replace(/[^A-Z0-9]+/g, '-')
+      .replace(/^-|-$/g, '')
+      .slice(0, 16) || 'PRODUCT';
+    const colPart = (colourName || 'COLOUR')
+      .toUpperCase()
+      .replace(/[^A-Z0-9]+/g, '-')
+      .replace(/^-|-$/g, '') || 'COLOUR';
+    return `TGC-${prodPart}-${colPart}`;
+  };
+
   const handleSizePricingChange = (rows: SizeRow[], groups: PriceGroup[]) => {
     setSizeRows(rows);
     setPriceGroups(groups);
     // Keep activeSizes + stock in sync for backward-compat payload
     const active = rows.filter(r => (r.price && Number(r.price) > 0 && !isNaN(Number(r.price))) || r.is_active);
-    setActiveSizes(active.map(r => r.size_key));
+    const nextKeys = active.map(r => r.size_key);
+    const prevKeys = activeSizes;
+    setActiveSizes(nextKeys);
     const stockMap: Record<string, number> = {};
     active.forEach(r => { stockMap[r.size_key] = parseInt(r.stock) || 0; });
     setStock(stockMap);
     // Derive min price for the sidebar preview
     const prices = active.map(r => Number(r.price)).filter(p => p > 0);
     if (prices.length > 0) setPrice(Math.min(...prices).toString());
+
+    // Sync every colour variant's sizes & stock_quantity with the main product's size list
+    setVariants((prevVariants) => {
+      if (prevVariants.length === 0) return prevVariants;
+      // Detect single-size rename (same length, exactly 1 index changed)
+      let renamedFrom: string | null = null;
+      let renamedTo: string | null = null;
+      if (prevKeys.length === nextKeys.length) {
+        const diffs = nextKeys.filter((k, i) => k !== prevKeys[i]);
+        if (diffs.length === 1) {
+          const idx = nextKeys.findIndex((k, i) => k !== prevKeys[i]);
+          renamedFrom = prevKeys[idx];
+          renamedTo = nextKeys[idx];
+        }
+      }
+      return prevVariants.map((v) => {
+        const nextStock: Record<string, number> = {};
+        nextKeys.forEach((k) => {
+          if (renamedTo && k === renamedTo && renamedFrom && v.stock_quantity[renamedFrom] !== undefined) {
+            nextStock[k] = v.stock_quantity[renamedFrom];
+          } else {
+            nextStock[k] = v.stock_quantity[k] ?? 0;
+          }
+        });
+        return {
+          ...v,
+          sizes: nextKeys,
+          stock_quantity: nextStock,
+        };
+      });
+    });
   };
   const [isFeatured, setIsFeatured] = useState(false);
   const [isTrending, setIsTrending] = useState(false);
@@ -306,6 +352,7 @@ export default function ProductForm({ initialData, mode }: ProductFormProps) {
     sizes: string[];
     stock_quantity: Record<string, number>;
     sku: string;
+    skuManuallyEdited?: boolean;
     price_override: string;
   }>>([]);
 
@@ -480,6 +527,7 @@ export default function ProductForm({ initialData, mode }: ProductFormProps) {
               sizes: v.sizes || ['XS', 'S', 'M', 'L', 'XL', 'XXL'],
               stock_quantity: v.stock_quantity || { XS: 0, S: 0, M: 0, L: 0, XL: 0, XXL: 0 },
               sku: v.sku || '',
+              skuManuallyEdited: Boolean(v.sku && v.sku !== buildVariantSku(initialData.slug || '', v.colour_name)),
               price_override: v.price_override ? (v.price_override / 100).toString() : '',
             }))
           : []
@@ -1385,9 +1433,15 @@ export default function ProductForm({ initialData, mode }: ProductFormProps) {
     const invalidMrpRow = activeSizeRows.find(r => r.mrp && !isNaN(Number(r.mrp)) && Number(r.mrp) > 0 && Number(r.mrp) < Number(r.price));
     if (invalidMrpRow) return addToast(`MRP for "${invalidMrpRow.label}" must be ≥ its price`, 'error');
 
-    // Build stock record from sizeRows
+    // Build stock record from sizeRows (when variants exist, total stock per size = sum across all colours)
     const finalStock: Record<string, number> = {};
-    activeSizeRows.forEach((r) => { finalStock[r.size_key] = parseInt(r.stock) || 0; });
+    activeSizeRows.forEach((r) => {
+      if (variants.length > 0) {
+        finalStock[r.size_key] = variants.reduce((sum, v) => sum + (Number(v.stock_quantity[r.size_key]) || 0), 0);
+      } else {
+        finalStock[r.size_key] = parseInt(r.stock) || 0;
+      }
+    });
 
     const totalStock = Object.values(finalStock).reduce((acc, curr) => acc + curr, 0);
     if (totalStock === 0) {
@@ -1402,7 +1456,7 @@ export default function ProductForm({ initialData, mode }: ProductFormProps) {
       size_key: r.size_key,
       price: Math.round(Number(r.price) * 100),
       mrp: r.mrp && Number(r.mrp) > 0 ? Math.round(Number(r.mrp) * 100) : null,
-      stock: parseInt(r.stock) || 0,
+      stock: variants.length > 0 ? (finalStock[r.size_key] ?? 0) : (parseInt(r.stock) || 0),
       price_group_id: r.price_group_id,
       is_active: true,
       sort: r.sort,
@@ -1439,21 +1493,21 @@ export default function ProductForm({ initialData, mode }: ProductFormProps) {
 
       // Process variants
       const formattedVariants = variants.map((v, idx) => {
+        const currentSizes = activeSizeRows.map(r => r.size_key);
         const vStock: Record<string, number> = {};
-        v.sizes.forEach((size) => {
-          vStock[size] = v.stock_quantity[size] || 0;
+        currentSizes.forEach((size) => {
+          vStock[size] = Number(v.stock_quantity[size]) || 0;
         });
 
         const colName = v.colour_name.trim() || `Variant ${idx + 1}`;
-        const uniq = Math.random().toString(36).slice(2, 5).toUpperCase();
-        const autoSku = `TGC-${slug.trim().toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8)}-${colName.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5)}-${idx + 1}-${uniq}`;
+        const autoSku = buildVariantSku(slug.trim(), colName);
 
         return {
           id: v.id,
           colour_name: colName,
           colour_hex: v.colour_hex || '#18181B',
           images: v.images && v.images.length > 0 ? v.images : images,
-          sizes: v.sizes && v.sizes.length > 0 ? v.sizes : activeSizes,
+          sizes: currentSizes,
           stock_quantity: vStock,
           sku: v.sku.trim() || autoSku,
           price_override: v.price_override ? Math.round(Number(v.price_override) * 100) : null,
@@ -1752,6 +1806,28 @@ export default function ProductForm({ initialData, mode }: ProductFormProps) {
               initialGroups={priceGroups.length > 0 ? priceGroups : undefined}
               onChange={handleSizePricingChange}
             />
+            {variants.length > 0 && activeSizes.length > 0 && (
+              <div className="pt-3 border-t border-zinc-100">
+                <p className="text-[10px] uppercase font-bold text-zinc-500 tracking-wider mb-2">
+                  Total Stock Across All Colours (Read-Only Sum)
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  {activeSizes.map((sz) => {
+                    const label = sizeRows.find((r) => r.size_key === sz)?.label || sz;
+                    const sum = variants.reduce((acc, v) => acc + (Number(v.stock_quantity[sz]) || 0), 0);
+                    return (
+                      <span
+                        key={sz}
+                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-zinc-100 border border-zinc-200 text-xs font-mono text-zinc-800"
+                      >
+                        <span className="font-semibold">{label}:</span>
+                        <span>{sum}</span>
+                      </span>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
           </div>
 
           {/* Master Attributes Section */}
@@ -1896,16 +1972,18 @@ export default function ProductForm({ initialData, mode }: ProductFormProps) {
                 onClick={() => {
                   const newIndex = variants.length + 1;
                   const preset = PRESET_COLOURS[(newIndex - 1) % PRESET_COLOURS.length];
-                  const uniq = Math.random().toString(36).slice(2, 5).toUpperCase();
+                  const initialStock: Record<string, number> = {};
+                  activeSizes.forEach((sz) => { initialStock[sz] = 0; });
                   setVariants((prev) => [
                     ...prev,
                     {
                       colour_name: preset.name,
                       colour_hex: preset.hex,
                       images: [],
-                      sizes: activeSizes.length > 0 ? [...activeSizes] : ['XS', 'S', 'M', 'L', 'XL', 'XXL'],
-                      stock_quantity: { XS: 0, S: 5, M: 5, L: 5, XL: 0, XXL: 0 },
-                      sku: `TGC-${slug.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8) || 'ITEM'}-${preset.name.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5)}-${uniq}`,
+                      sizes: [...activeSizes],
+                      stock_quantity: initialStock,
+                      sku: buildVariantSku(slug, preset.name),
+                      skuManuallyEdited: false,
                       price_override: '',
                     },
                   ]);
@@ -1955,7 +2033,15 @@ export default function ProductForm({ initialData, mode }: ProductFormProps) {
                         onChange={(e) => {
                           const val = e.target.value;
                           setVariants((prev) =>
-                            prev.map((v, i) => (i === vIdx ? { ...v, colour_name: val } : v))
+                            prev.map((v, i) =>
+                              i === vIdx
+                                ? {
+                                    ...v,
+                                    colour_name: val,
+                                    sku: v.skuManuallyEdited ? v.sku : buildVariantSku(slug, val),
+                                  }
+                                : v
+                            )
                           );
                         }}
                         className="w-full bg-white border border-zinc-200 text-zinc-900 px-3 py-2 text-xs focus:outline-none focus:border-zinc-950 transition-all"
@@ -2003,7 +2089,9 @@ export default function ProductForm({ initialData, mode }: ProductFormProps) {
                         onChange={(e) => {
                           const val = e.target.value;
                           setVariants((prev) =>
-                            prev.map((v, i) => (i === vIdx ? { ...v, sku: val } : v))
+                            prev.map((v, i) =>
+                              i === vIdx ? { ...v, sku: val, skuManuallyEdited: true } : v
+                            )
                           );
                         }}
                         className="w-full bg-white border border-zinc-200 text-zinc-900 px-3 py-2 text-xs font-mono focus:outline-none focus:border-zinc-950 transition-all uppercase"
@@ -2049,7 +2137,12 @@ export default function ProductForm({ initialData, mode }: ProductFormProps) {
                               setVariants((prev) =>
                                 prev.map((v, i) =>
                                   i === vIdx
-                                    ? { ...v, colour_name: preset.name, colour_hex: preset.hex }
+                                    ? {
+                                        ...v,
+                                        colour_name: preset.name,
+                                        colour_hex: preset.hex,
+                                        sku: v.skuManuallyEdited ? v.sku : buildVariantSku(slug, preset.name),
+                                      }
                                     : v
                                 )
                               );
@@ -2133,40 +2226,46 @@ export default function ProductForm({ initialData, mode }: ProductFormProps) {
                     <span className="text-[10px] uppercase font-bold text-zinc-500 tracking-wider block">
                       Variant Stock breakdown by size
                     </span>
-                    <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
-                      {(activeSizes.length > 0
-                        ? activeSizes
-                        : availableSizes.map((s) => s.code)
-                      ).map((size) => (
-                        <div key={size} className="space-y-1">
-                          <label className="text-[9px] font-bold text-zinc-500 font-mono block text-center truncate">
-                            {size}
-                          </label>
-                          <input
-                            type="number"
-                            value={variant.stock_quantity[size] ?? 0}
-                            onChange={(e) => {
-                              const val = Math.max(0, parseInt(e.target.value) || 0);
-                              setVariants((prev) =>
-                                prev.map((v, i) =>
-                                  i === vIdx
-                                    ? {
-                                        ...v,
-                                        stock_quantity: {
-                                          ...v.stock_quantity,
-                                          [size]: val,
-                                        },
-                                      }
-                                    : v
-                                )
-                              );
-                            }}
-                            className="w-full bg-white border border-zinc-200 text-zinc-900 px-2 py-1.5 text-xs text-center font-mono focus:outline-none focus:border-zinc-950 transition-all"
-                            min="0"
-                          />
-                        </div>
-                      ))}
-                    </div>
+                    {activeSizes.length === 0 ? (
+                      <p className="text-xs text-zinc-400 italic">
+                        Enable at least one size in Sizes &amp; Pricing above to set stock for this colour.
+                      </p>
+                    ) : (
+                      <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
+                        {activeSizes.map((size) => {
+                          const sizeLabel = sizeRows.find((r) => r.size_key === size)?.label || size;
+                          return (
+                            <div key={size} className="space-y-1">
+                              <label className="text-[9px] font-bold text-zinc-500 font-mono block text-center truncate" title={sizeLabel}>
+                                {sizeLabel}
+                              </label>
+                              <input
+                                type="number"
+                                value={variant.stock_quantity[size] ?? 0}
+                                onChange={(e) => {
+                                  const val = Math.max(0, parseInt(e.target.value) || 0);
+                                  setVariants((prev) =>
+                                    prev.map((v, i) =>
+                                      i === vIdx
+                                        ? {
+                                            ...v,
+                                            stock_quantity: {
+                                              ...v.stock_quantity,
+                                              [size]: val,
+                                            },
+                                          }
+                                        : v
+                                    )
+                                  );
+                                }}
+                                className="w-full bg-white border border-zinc-200 text-zinc-900 px-2 py-1.5 text-xs text-center font-mono focus:outline-none focus:border-zinc-950 transition-all"
+                                min="0"
+                              />
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
                   </div>
                 </div>
               ))}

@@ -39,6 +39,15 @@ export function PDPClientView({ product, relatedProducts }: PDPClientViewProps) 
 
   const selectedVariant = variants[selectedVariantIdx] || null;
 
+  // Clear selectedSize if switching colours makes that size out of stock
+  React.useEffect(() => {
+    if (!selectedSize || !selectedVariant) return;
+    const vStock = selectedVariant.stock_quantity || {};
+    if (vStock[selectedSize] !== undefined && Number(vStock[selectedSize]) <= 0) {
+      setSelectedSize('');
+    }
+  }, [selectedVariantIdx, selectedVariant, selectedSize]);
+
   // Swap gallery to ONLY the selected colour's images when that colour has images
   const galleryImages = useMemo(() => {
     if (selectedVariant && Array.isArray(selectedVariant.images) && selectedVariant.images.length > 0) {
