@@ -1,60 +1,61 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { getOptimizedImageUrl, clBlur } from '@/lib/cloudinary';
-import { ArchLoader } from '@/components/ui/ArchLoader';
+import { getOptimizedImageUrl } from '@/lib/cloudinary';
 
 interface PlpCardImageProps {
   src: string;
+  fallbackSrc?: string;
   alt: string;
   eager?: boolean;
 }
 
-export const PlpCardImage: React.FC<PlpCardImageProps> = ({ src, alt, eager = false }) => {
-  const [loaded, setLoaded] = useState(false);
-  const [failed, setFailed] = useState(false);
+export const PlpCardImage: React.FC<PlpCardImageProps> = ({
+  src,
+  fallbackSrc,
+  alt,
+  eager = false,
+}) => {
+  const [retryStep, setRetryStep] = useState<0 | 1 | 2 | 3>(0);
 
   useEffect(() => {
-    setLoaded(false);
-    setFailed(false);
-  }, [src]);
+    setRetryStep(0);
+  }, [src, fallbackSrc]);
 
-  const resolvedSrc = src ? getOptimizedImageUrl(src, 400) : '';
-  const isCloudinary = !!src && (!src.startsWith('/') && (!src.startsWith('http') || src.includes('res.cloudinary.com')));
-  const srcSet = isCloudinary
-    ? `${getOptimizedImageUrl(src, 320)} 320w, ${getOptimizedImageUrl(src, 480)} 480w, ${getOptimizedImageUrl(src, 640)} 640w`
-    : undefined;
-  const blurUrl = isCloudinary ? clBlur(src) : undefined;
+  const primaryUrl = src ? getOptimizedImageUrl(src, 600) : '';
+  const secondaryUrl = fallbackSrc && fallbackSrc !== src ? getOptimizedImageUrl(fallbackSrc, 600) : '';
 
-  if (!resolvedSrc || failed) {
+  let activeSrc = primaryUrl;
+  if (retryStep === 1 && primaryUrl) {
+    activeSrc = `${primaryUrl}${primaryUrl.includes('?') ? '&' : '?'}cb=1`;
+  } else if (retryStep === 2 && secondaryUrl) {
+    activeSrc = secondaryUrl;
+  }
+
+  if (!activeSrc || retryStep >= 3 || (retryStep === 2 && !secondaryUrl)) {
     return (
-      <div className="w-full h-full flex items-center justify-center bg-[#FAF6EE] text-neutral-400 font-sans text-xs">
-        No Image
+      <div className="w-full h-full aspect-[3/4] flex flex-col items-center justify-center bg-[#FAF6EE] text-[#6B6F85] font-sans text-xs px-3 text-center">
+        <span className="font-serif text-sm text-[#1C1417]/70">The Girls Collections</span>
       </div>
     );
   }
 
   return (
-    <div className="relative w-full h-full bg-[#FAF6EE]">
-      {!loaded && <ArchLoader size="card" blurDataUrl={blurUrl} />}
+    <div className="relative w-full h-full aspect-[3/4] bg-[#FAF6EE]">
       <img
-        src={resolvedSrc}
-        srcSet={srcSet}
-        sizes="(max-width: 768px) 50vw, 25vw"
+        src={activeSrc}
         alt={alt}
         loading={eager ? 'eager' : 'lazy'}
         decoding={eager ? 'sync' : 'async'}
         fetchPriority={eager ? 'high' : 'auto'}
-        onLoad={() => setLoaded(true)}
         onError={() => {
-          if (process.env.NODE_ENV !== 'production') {
-            console.warn('[PLP Image] Failed to load:', resolvedSrc);
-          }
-          setFailed(true);
+          setRetryStep((prev) => {
+            if (prev === 0) return 1;
+            if (prev === 1) return secondaryUrl ? 2 : 3;
+            return 3;
+          });
         }}
-        className={`w-full h-full object-contain block transition-opacity duration-[250ms] ${
-          loaded ? 'opacity-100' : 'opacity-0'
-        }`}
+        className="w-full h-full object-contain block"
       />
     </div>
   );

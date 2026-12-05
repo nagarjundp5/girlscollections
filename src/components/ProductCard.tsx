@@ -1,13 +1,11 @@
 'use client';
 
-import React, { useState } from 'react';
-import Image from 'next/image';
+import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { Product } from '@/data/shopData';
 import { useShop } from '@/context/ShopContext';
 import { LuxuryHeartButton } from '@/components/LuxuryHeartButton';
-import { clBlur, clCard34 } from '@/lib/cloudinary';
-import { ArchLoader } from '@/components/ui/ArchLoader';
+import { clCard34 } from '@/lib/cloudinary';
 import { formatSizeLabel } from '@/lib/formatSizeLabel';
 
 interface ProductCardProps {
@@ -33,10 +31,19 @@ export const ProductCard: React.FC<ProductCardProps> = ({
   priorityImage = false,
   variant = 'grid',
   archShape = false,
+  index = 99,
 }) => {
   const { toggleWishlist, isInWishlist } = useShop();
   const [isHovered, setIsHovered] = useState(false);
-  const [imgLoaded, setImgLoaded] = useState(false);
+  const [retryStep, setRetryStep] = useState<0 | 1 | 2 | 3>(0);
+
+  const primaryRaw = product.images?.[0] || '';
+  const secondaryRaw = product.images?.[1] || '';
+  const isEager = priorityImage || index < 8;
+
+  useEffect(() => {
+    setRetryStep(0);
+  }, [product.id, primaryRaw]);
 
   const inWishlist = isInWishlist(product.id);
 
@@ -109,42 +116,43 @@ export const ProductCard: React.FC<ProductCardProps> = ({
           </div>
 
           {/* Primary Image */}
-          {product.images[0] ? (
+          {primaryRaw && retryStep < 3 && !(retryStep === 2 && !secondaryRaw) ? (
             <>
-              {!imgLoaded && (
-                <div className="absolute inset-0 z-[1]">
-                  <ArchLoader size="card" blurDataUrl={clBlur(product.images[0])} />
-                </div>
-              )}
-              <Image
-                src={clCard34(product.images[0])}
+              <img
+                src={
+                  retryStep === 1
+                    ? `${clCard34(primaryRaw)}${clCard34(primaryRaw).includes('?') ? '&' : '?'}cb=1`
+                    : retryStep === 2 && secondaryRaw
+                    ? clCard34(secondaryRaw)
+                    : clCard34(primaryRaw)
+                }
                 alt={product.name}
-                width={600}
-                height={800}
-                priority={priorityImage}
-                fetchPriority={priorityImage ? 'high' : 'auto'}
-                onLoad={() => setImgLoaded(true)}
-                className={`w-full h-full object-cover block rounded-t-2xl transition-opacity duration-[250ms] ${
-                  imgLoaded ? 'opacity-100' : 'opacity-0'
-                }`}
-                sizes="(max-width: 640px) 74vw, (max-width: 1024px) 33vw, 25vw"
+                loading={isEager ? 'eager' : 'lazy'}
+                decoding={isEager ? 'sync' : 'async'}
+                fetchPriority={isEager ? 'high' : 'auto'}
+                onError={() => {
+                  setRetryStep((prev) => {
+                    if (prev === 0) return 1;
+                    if (prev === 1) return secondaryRaw ? 2 : 3;
+                    return 3;
+                  });
+                }}
+                className="w-full h-full object-cover block rounded-t-2xl"
               />
 
               {/* Hover Crossfade Image — only mount when hovered to save mobile payload */}
-              {product.images[1] && isHovered && (
-                <Image
-                  src={clCard34(product.images[1])}
+              {secondaryRaw && isHovered && retryStep === 0 && (
+                <img
+                  src={clCard34(secondaryRaw)}
                   alt={`${product.name} hover view`}
-                  width={600}
-                  height={800}
                   loading="lazy"
+                  decoding="async"
                   className="hidden md:block w-full h-full object-cover absolute inset-0 rounded-t-2xl"
-                  sizes="(max-width: 640px) 85vw, (max-width: 1024px) 45vw, 30vw"
                 />
               )}
             </>
           ) : (
-            <div className="w-full h-full bg-[#F6E4E4]/40 flex flex-col items-center justify-center p-4 text-center text-[#1A1E3A]">
+            <div className="w-full h-full bg-[#FAF6EE] flex flex-col items-center justify-center p-4 text-center text-[#1A1E3A]">
               <span className="text-xs font-medium text-[#6B6F85]">{formatCategoryLabel(product.category)}</span>
               <p className="text-sm font-sans font-semibold text-[#1A1E3A] mt-1">{product.name}</p>
             </div>

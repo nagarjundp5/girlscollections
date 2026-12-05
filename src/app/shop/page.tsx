@@ -6,7 +6,7 @@ interface ShopPageProps {
   searchParams: Record<string, string | string[] | undefined>;
 }
 
-export const revalidate = 300;
+export const revalidate = 15;
 
 export default async function ShopPage({ searchParams }: ShopPageProps) {
   const { data } = await getPlpData(searchParams);

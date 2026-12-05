@@ -154,8 +154,8 @@ export const getCachedSlimCatalogue = unstable_cache(
   fetchSlimCatalogueRaw,
   ['tgc-slim-catalogue-v4'],
   {
-    revalidate: 300,
-    tags: ['products'],
+    revalidate: 15,
+    tags: ['products', 'plp'],
   }
 );
 

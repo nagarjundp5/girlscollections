@@ -12,6 +12,7 @@ export async function bustProductCacheTags(category?: string, slug?: string): Pr
     try {
       const { revalidatePath, revalidateTag } = await import('next/cache');
       revalidateTag('products');
+      revalidateTag('plp');
       revalidateTag('homepage');
       revalidateTag('featured-products');
       revalidateTag('trending-products');
@@ -28,6 +29,7 @@ export async function bustProductCacheTags(category?: string, slug?: string): Pr
       }
       revalidatePath('/', 'page');
       revalidatePath('/shop', 'page');
+      revalidatePath('/collection/[slug]', 'page');
       revalidatePath('/shop/[slug]', 'page');
     } catch (err) {
       // Graceful fallback if called outside Next server request context

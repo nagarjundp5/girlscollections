@@ -64,8 +64,8 @@ export default function WhatsAppButton() {
 
   const isCartPage = pathname === '/cart';
   const bottomOffsetClass = isCartPage
-    ? 'bottom-[calc(var(--bottomnav-h,64px)+var(--cart-sticky-h,80px)+16px)] md:bottom-6'
-    : 'bottom-[calc(64px+env(safe-area-inset-bottom,0px)+16px)] md:bottom-6';
+    ? 'bottom-[calc(var(--bottomnav-h,76px)+var(--cart-sticky-h,80px)+16px)] md:bottom-6'
+    : 'bottom-[calc(76px+env(safe-area-inset-bottom,0px)+14px)] md:bottom-6';
 
   return (
     <div

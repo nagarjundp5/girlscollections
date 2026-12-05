@@ -1,8 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { getOptimizedImageUrl, clBlur, CloudinaryUrlOptions } from '@/lib/cloudinary';
-import { ArchLoader } from '@/components/ui/ArchLoader';
+import { getOptimizedImageUrl, CloudinaryUrlOptions } from '@/lib/cloudinary';
 
 export interface CloudImageProps extends React.ImgHTMLAttributes<HTMLImageElement> {
   src: string;
@@ -26,21 +25,19 @@ export function CloudImage({
   style,
   ...rest
 }: CloudImageProps) {
-  const [loaded, setLoaded] = useState(false);
+  const [retryCount, setRetryCount] = useState(0);
   const [hasError, setHasError] = useState(false);
 
   useEffect(() => {
-    setLoaded(false);
+    setRetryCount(0);
     setHasError(false);
   }, [src]);
 
-  const resolvedSrc = src ? getOptimizedImageUrl(src, cloudinaryOptions) : '';
-  const isCloudinary = !!src && (!src.startsWith('/') && (!src.startsWith('http') || src.includes('res.cloudinary.com')));
-  const isCardWidth = typeof cloudinaryOptions === 'number' && cloudinaryOptions <= 640;
-  const srcSet = isCloudinary && isCardWidth
-    ? `${getOptimizedImageUrl(src, 320)} 320w, ${getOptimizedImageUrl(src, 480)} 480w, ${getOptimizedImageUrl(src, 640)} 640w`
-    : undefined;
-  const blurUrl = isCloudinary ? clBlur(src) : undefined;
+  const baseSrc = src ? getOptimizedImageUrl(src, cloudinaryOptions) : '';
+  const resolvedSrc =
+    retryCount === 1 && baseSrc
+      ? `${baseSrc}${baseSrc.includes('?') ? '&' : '?'}cb=1`
+      : baseSrc;
   const fillClass = fill ? 'absolute inset-0 w-full h-full' : '';
 
   if (!resolvedSrc || hasError) {
@@ -48,51 +45,39 @@ export function CloudImage({
       <div
         role="img"
         aria-label={alt || 'The Girls Collections'}
-        className={`flex items-center justify-center bg-[#FAF6EE] text-neutral-400 text-xs ${fillClass} ${fallbackClassName || className}`}
+        className={`flex items-center justify-center bg-[#FAF6EE] text-[#6B6F85] text-xs ${fillClass} ${fallbackClassName || className}`}
         style={style}
       >
-        No Image
+        The Girls Collections
       </div>
     );
   }
 
   return (
-    <div className={`relative overflow-hidden bg-[#FAF6EE] ${fillClass}`}>
-      {!loaded && (
-        <ArchLoader
-          size={fill && !isCardWidth ? 'hero' : 'card'}
-          blurDataUrl={blurUrl}
-          className="absolute inset-0"
-        />
-      )}
-      <img
-        src={resolvedSrc}
-        srcSet={srcSet}
-        alt={alt}
-        loading={priority ? 'eager' : rest.loading || 'lazy'}
-        decoding={priority ? 'sync' : 'async'}
-        fetchPriority={priority ? 'high' : 'auto'}
-        className={`${fillClass} ${className} transition-opacity duration-[250ms] ${
-          loaded ? 'opacity-100' : 'opacity-0'
-        }`.trim()}
-        style={style}
-        onLoad={(e) => {
-          setLoaded(true);
-          onLoad?.(e);
-        }}
-        onError={(e) => {
-          if (process.env.NODE_ENV !== 'production') {
-            console.warn('[CloudImage] Failed to load image:', resolvedSrc);
-          }
-          setHasError(true);
-          onError?.(e);
-        }}
-        {...rest}
-      />
-    </div>
+    <img
+      src={resolvedSrc}
+      alt={alt}
+      loading={priority ? 'eager' : rest.loading || 'lazy'}
+      decoding={priority ? 'sync' : 'async'}
+      fetchPriority={priority ? 'high' : 'auto'}
+      className={`${fillClass} ${className}`.trim()}
+      style={style}
+      onLoad={(e) => {
+        onLoad?.(e);
+      }}
+      onError={(e) => {
+        if (retryCount === 0) {
+          setRetryCount(1);
+          return;
+        }
+        setHasError(true);
+        onError?.(e);
+      }}
+      {...rest}
+    />
   );
 }
 
 export function ProductImage(props: CloudImageProps) {
-  return <CloudImage cloudinaryOptions={props.cloudinaryOptions ?? 400} {...props} />;
+  return <CloudImage cloudinaryOptions={600} {...props} />;
 }

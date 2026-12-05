@@ -152,7 +152,7 @@ export async function POST(request: Request) {
     }
 
     // Bust Next.js Data Cache for the new product's category & PDP
-    bustProductCacheTags(newProduct.category, newProduct.slug);
+    await bustProductCacheTags(newProduct.category, newProduct.slug);
 
     return NextResponse.json({ success: true, product: newProduct });
   } catch (error: any) {
@@ -220,7 +220,7 @@ export async function PATCH(request: Request) {
         .set(updateData)
         .where(inArray(schema.products.id, body.ids));
 
-      bustProductCacheTags();
+      await bustProductCacheTags();
       return NextResponse.json({ success: true, count: body.ids.length });
     }
 
@@ -240,7 +240,8 @@ export async function PATCH(request: Request) {
       );
     }
 
-    // Update product via dbService
+    // Capture existing images before update so removed Cloudinary assets can be deleted
+    let removedImages: string[] = [];
     if (Array.isArray(body.images)) {
       const invalidImg = body.images.find((u: any) => typeof u !== 'string' || !u.trim() || u.startsWith('blob:') || u.startsWith('data:'));
       if (invalidImg !== undefined) {
@@ -249,8 +250,25 @@ export async function PATCH(request: Request) {
           { status: 400 }
         );
       }
+      try {
+        const { db } = await import('@/db');
+        const schema = await import('@/db/schema');
+        const { eq } = await import('drizzle-orm');
+        const [prev] = await db
+          .select({ images: schema.products.images })
+          .from(schema.products)
+          .where(eq(schema.products.id, id))
+          .limit(1);
+        const oldImgs = Array.isArray(prev?.images) ? prev.images : [];
+        const nextSet = new Set(body.images.map((u: string) => u.trim()));
+        removedImages = oldImgs.filter((u: string) => u && !nextSet.has(u.trim()));
+      } catch {}
     }
     const updatedProduct = await dbService.updateProduct(id, validationResult.data as any);
+
+    if (removedImages.length > 0) {
+      await cleanupCloudinaryAssets(removedImages);
+    }
 
     // Save image array & metadata to Firestore `products` collection
     try {
@@ -289,9 +307,9 @@ export async function PATCH(request: Request) {
     }
 
     // Bust Next.js Data Cache — both new category (if changed), old category, and PDP slug
-    bustProductCacheTags(updatedProduct.category, updatedProduct.slug);
+    await bustProductCacheTags(updatedProduct.category, updatedProduct.slug);
     if (validationResult.data.category && validationResult.data.category !== updatedProduct.category) {
-      bustProductCacheTags(validationResult.data.category, updatedProduct.slug);
+      await bustProductCacheTags(validationResult.data.category, updatedProduct.slug);
     }
 
     return NextResponse.json({ success: true, product: updatedProduct });
@@ -333,7 +351,7 @@ export async function DELETE(request: Request) {
       const { inArray } = await import('drizzle-orm');
 
       await db.delete(schema.products).where(inArray(schema.products.id, targetIds));
-      bustProductCacheTags();
+      await bustProductCacheTags();
       return NextResponse.json({ success: true, deletedCount: targetIds.length });
     }
 
@@ -347,7 +365,7 @@ export async function DELETE(request: Request) {
     }
 
     // Bust all category caches conservatively on delete
-    bustProductCacheTags();
+    await bustProductCacheTags();
 
     return NextResponse.json({ success: true });
   } catch (error) {

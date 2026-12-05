@@ -12,6 +12,7 @@ interface ProductGridProps {
   isLoading?: boolean;
   hasMore?: boolean;
   onLoadMore?: () => void;
+  onNearBottom?: () => void;
   mobileColumns?: 1 | 2;
   desktopColumns?: 3 | 4;
   target?: string;
@@ -22,6 +23,7 @@ export const ProductGrid: React.FC<ProductGridProps> = ({
   isLoading = false,
   hasMore = false,
   onLoadMore,
+  onNearBottom,
   mobileColumns = 2,
   desktopColumns = 4,
   target,
@@ -95,7 +97,7 @@ export const ProductGrid: React.FC<ProductGridProps> = ({
     return () => grid.removeEventListener('scroll', handleScroll, { capture: true });
   }, []);
 
-  // Prefetch next row of 4 images when user scrolls near the bottom (~600px)
+  // Prefetch next ~8 images & trigger next-page preload when user scrolls near the bottom
   useEffect(() => {
     const el = sentinelRef.current;
     if (!el || typeof IntersectionObserver === 'undefined') return;
@@ -104,21 +106,22 @@ export const ProductGrid: React.FC<ProductGridProps> = ({
       (entries) => {
         if (!entries[0]?.isIntersecting) return;
         const upcoming = products.slice(Math.max(0, products.length - 8), products.length);
-        upcoming.slice(0, 4).forEach((p) => {
+        upcoming.forEach((p) => {
           const raw = p?.images?.[0];
           if (!raw) return;
-          const url = getOptimizedImageUrl(raw, 400);
+          const url = getOptimizedImageUrl(raw, 600);
           if (!url || prefetched.has(url)) return;
           prefetched.add(url);
           const img = new window.Image();
           img.src = url;
         });
+        onNearBottom?.();
       },
       { rootMargin: '600px' }
     );
     io.observe(el);
     return () => io.disconnect();
-  }, [products]);
+  }, [products, onNearBottom]);
 
   if (isLoading && products.length === 0) {
     return (
@@ -179,14 +182,11 @@ export const ProductGrid: React.FC<ProductGridProps> = ({
         className={`w-full grid gap-[2px] p-0 2xl:px-6 ${mobileColClass} ${desktopColClass}`}
       >
         {products.map((product, idx) => (
-          <div
-            key={product.id}
-            style={idx >= 8 ? { contentVisibility: 'auto', containIntrinsicSize: '0 460px' } : undefined}
-          >
+          <div key={product.id}>
             <ProductCard
               product={product}
               index={idx}
-              priority={idx < 6}
+              priority={idx < 8}
             />
           </div>
         ))}

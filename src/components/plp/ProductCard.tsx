@@ -18,7 +18,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
   index,
   priority = false,
 }) => {
-  const isEager = priority || index < 6;
+  const isEager = priority || index < 8;
 
   // Process images: up to 5 images for the mini carousel
   const productImages = (Array.isArray(product.images) && product.images.length > 0
@@ -73,7 +73,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
             {productImages.map((imgRaw, imgIdx) => {
               return (
                 <div
-                  key={imgIdx}
+                  key={`${product.id}-slide-${imgIdx}-${imgRaw}`}
                   className="w-full h-full shrink-0 snap-start snap-always relative"
                 >
                   <Link
@@ -83,6 +83,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
                   >
                     <PlpCardImage
                       src={imgRaw}
+                      fallbackSrc={productImages[imgIdx === 0 ? 1 : 0]}
                       alt={`${product.name} - View ${imgIdx + 1}`}
                       eager={imgIdx === 0 && isEager}
                     />
@@ -100,6 +101,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
           >
             <PlpCardImage
               src={primaryImgRaw}
+              fallbackSrc={productImages[1]}
               alt={product.name}
               eager={isEager}
             />

@@ -13,6 +13,7 @@ import { DraftFilters, EMPTY_DRAFT_FILTERS } from './FilterDrawerPortal';
 import { SORT_OPTIONS } from './SortSheetModal';
 import { PlpCacheValue } from '@/lib/plp-cache';
 import { toShopProduct, SlimCatalogueProduct } from '@/lib/catalogue';
+import { getOptimizedImageUrl } from '@/lib/cloudinary';
 
 // Dynamic import for drawer & modal only when opened
 const FilterDrawerPortal = dynamic(
@@ -99,6 +100,8 @@ export const PLPPageContent: React.FC<PLPPageContentProps> = ({
 
   const loadMoreAbortRef = useRef<AbortController | null>(null);
   const loadMoreReqIdRef = useRef(0);
+  const prefetchedPageRef = useRef<{ pageKey: string; data: any } | null>(null);
+  const prefetchingKeyRef = useRef<string | null>(null);
 
   const priceBounds = useMemo(
     () => initialData?.priceBounds || { min: 500, max: 35000 },
@@ -254,6 +257,46 @@ export const PLPPageContent: React.FC<PLPPageContentProps> = ({
     });
   };
 
+  // Preload next page JSON + first 8 images when near bottom
+  const handleNearBottom = useCallback(async () => {
+    if (!hasMore || isLoadingMore) return;
+    const nextPage = page + 1;
+    const params = new URLSearchParams(searchParams.toString());
+    params.set('page', String(nextPage));
+    params.set('limit', '24');
+    if (initialCategory && !params.has('category') && !params.has('categories')) {
+      params.set('category', initialCategory);
+    }
+    if (initialTarget && !params.has('target')) {
+      params.set('target', initialTarget);
+    }
+    if (initialQuery && !params.has('q')) {
+      params.set('q', initialQuery);
+    }
+    const pageKey = params.toString();
+    if (prefetchedPageRef.current?.pageKey === pageKey || prefetchingKeyRef.current === pageKey) {
+      return;
+    }
+    prefetchingKeyRef.current = pageKey;
+    try {
+      const res = await fetch(`/api/products/plp?${pageKey}`);
+      if (!res.ok) return;
+      const data = await res.json();
+      prefetchedPageRef.current = { pageKey, data };
+      if (Array.isArray(data.products)) {
+        data.products.slice(0, 8).forEach((p: Product) => {
+          const raw = p?.images?.[0];
+          if (!raw) return;
+          const img = new window.Image();
+          img.src = getOptimizedImageUrl(raw, 600);
+        });
+      }
+    } catch {
+    } finally {
+      if (prefetchingKeyRef.current === pageKey) prefetchingKeyRef.current = null;
+    }
+  }, [hasMore, isLoadingMore, page, searchParams, initialCategory, initialTarget, initialQuery]);
+
   // Load more trigger: fetches the next 24 products with the SAME active filters & sort
   const handleLoadMore = useCallback(async () => {
     if (isLoadingMore || !hasMore) return;
@@ -281,15 +324,29 @@ export const PLPPageContent: React.FC<PLPPageContentProps> = ({
         params.set('q', initialQuery);
       }
 
-      const res = await fetch(`/api/products/plp?${params.toString()}`, {
-        signal: controller.signal,
-      });
-      if (!res.ok || reqId !== loadMoreReqIdRef.current) return;
-
-      const data = await res.json();
+      const pageKey = params.toString();
+      let data: any = null;
+      if (prefetchedPageRef.current?.pageKey === pageKey) {
+        data = prefetchedPageRef.current.data;
+        prefetchedPageRef.current = null;
+      } else {
+        const res = await fetch(`/api/products/plp?${pageKey}`, {
+          signal: controller.signal,
+        });
+        if (!res.ok || reqId !== loadMoreReqIdRef.current) return;
+        data = await res.json();
+      }
       if (reqId !== loadMoreReqIdRef.current) return;
 
-      if (Array.isArray(data.products)) {
+      if (Array.isArray(data?.products)) {
+        // Preload first 8 newly appended images immediately
+        data.products.slice(0, 8).forEach((p: Product) => {
+          const raw = p?.images?.[0];
+          if (raw) {
+            const img = new window.Image();
+            img.src = getOptimizedImageUrl(raw, 600);
+          }
+        });
         setProducts((prev) => {
           const seen = new Set(prev.map((p) => p.id));
           const uniqueNext = data.products.filter((p: Product) => !seen.has(p.id));
@@ -387,6 +444,7 @@ export const PLPPageContent: React.FC<PLPPageContentProps> = ({
           isLoading={isLoadingMore || isPending}
           hasMore={hasMore}
           onLoadMore={handleLoadMore}
+          onNearBottom={handleNearBottom}
           mobileColumns={mobileColumns}
           desktopColumns={desktopColumns}
           target={searchParams?.get('target') || initialTarget || 'women'}

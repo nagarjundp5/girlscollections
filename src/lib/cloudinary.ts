@@ -109,12 +109,11 @@ export function cl(
   const publicId = extractCloudinaryPublicId(publicIdOrUrl);
   if (!publicId) return publicIdOrUrl;
 
-  // Strict Cloudinary Free Tier requirement: f_auto,q_auto:eco,dpr_auto on card/content URLs
-  const quality = options && typeof options === 'object' && options.q ? options.q : 'auto:eco';
-  const transformations: string[] = ['f_auto', `q_${quality}`, 'dpr_auto'];
+  const quality = options && typeof options === 'object' && options.q ? options.q : 'auto';
+  const transformations: string[] = ['f_auto', `q_${quality}`];
 
-  // Fixed widths only: snap to 400, 800, or 1200 (or explicit <=1400 width)
-  const fixedWidth = rawWidth && rawWidth <= 640 ? rawWidth : snapToFixedWidth(rawWidth);
+  // Fixed widths: snap to 600 (card), 800 (medium), or 1200 (detail/hero)
+  const fixedWidth = rawWidth && rawWidth <= 640 ? (rawWidth === 600 ? 600 : rawWidth) : snapToFixedWidth(rawWidth);
   transformations.push(`w_${fixedWidth}`);
 
   if (height) transformations.push(`h_${height}`);
@@ -129,11 +128,11 @@ export function cl(
 }
 
 export function clCard34(publicIdOrUrl: string): string {
-  return cl(publicIdOrUrl, { w: 600, ar: '3:4', c: 'pad', b: 'auto' });
+  return cl(publicIdOrUrl, { w: 600 });
 }
 
 export function clCard(publicIdOrUrl: string): string {
-  return cl(publicIdOrUrl, 400);
+  return cl(publicIdOrUrl, 600);
 }
 
 export function clHero(publicIdOrUrl: string): string {
