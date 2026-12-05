@@ -99,21 +99,36 @@ export async function POST(request: Request) {
       }
     }
 
-    // 2. Security: Rate limiting
-    const rateLimitKey = userId ? `profile-update:${userId}` : `profile-update:${cleanEmail || cleanPhone || 'guest'}`;
-    const rateLimitResult = await rateLimit(rateLimitKey, 15, 60000);
-    if (!rateLimitResult.success) {
-      return NextResponse.json({
-        error: `Too many profile updates. Please wait ${rateLimitResult.reset} seconds.`,
-      }, { status: 429 });
-    }
+    // 2. Security: Rate limiting (fail open on Redis error)
+    try {
+      const rateLimitKey = userId ? `profile-update:${userId}` : `profile-update:${cleanEmail || cleanPhone || 'guest'}`;
+      const rateLimitResult = await rateLimit(rateLimitKey, 15, 60000);
+      if (!rateLimitResult.success) {
+        return NextResponse.json({
+          error: `Too many profile updates. Please wait ${rateLimitResult.reset} seconds.`,
+        }, { status: 429 });
+      }
+    } catch {}
 
     // 3. Build update fields
-    const updateData: Record<string, any> = { name: name.trim() };
+    const updateData: Record<string, any> = {
+      name: name.trim(),
+      onboarding_completed: true,
+      last_active_at: new Date(),
+    };
 
     if (cleanEmail) {
-      updateData.email = cleanEmail;
-      updateData.email_verified = true;
+      // Avoid 23505 unique constraint violation if email belongs to another account
+      const [existingEmailUser] = await db
+        .select({ id: schema.users.id })
+        .from(schema.users)
+        .where(eq(schema.users.email, cleanEmail))
+        .limit(1);
+
+      if (!existingEmailUser || existingEmailUser.id === userId) {
+        updateData.email = cleanEmail;
+        updateData.email_verified = true;
+      }
     }
 
     if (cleanPhone) {
@@ -188,9 +203,10 @@ export async function POST(request: Request) {
           name: name.trim(),
           phone: cleanPhone || null,
           phone_verified: !!cleanPhone,
-          email: cleanEmail || null,
-          email_verified: !!cleanEmail,
+          email: updateData.email || null,
+          email_verified: !!updateData.email,
           auth_provider: cleanPhone ? 'phone' : 'google',
+          onboarding_completed: true,
           notifications_opt_in: true,
           terms_accepted_at: new Date(),
         })
@@ -203,7 +219,7 @@ export async function POST(request: Request) {
     cookies().set('tgc_session', token, {
       httpOnly: true,
       secure: process.env.NODE_ENV === 'production',
-      sameSite: 'strict',
+      sameSite: 'lax',
       maxAge: 30 * 24 * 60 * 60,
       path: '/',
     });
