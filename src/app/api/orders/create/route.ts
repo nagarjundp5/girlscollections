@@ -179,7 +179,10 @@ export async function POST(request: Request) {
       }
     }
 
-    // 2. Idempotency check
+    // 2. Idempotency check & opportunistic stale-order cleanup
+    const { cleanupStalePendingCheckouts, releasePendingOrder } = await import('@/lib/releasePendingOrder');
+    await cleanupStalePendingCheckouts(15).catch(() => {});
+
     const clientIdempotencyKey = typeof body?.idempotencyKey === 'string' && body.idempotencyKey.trim()
       ? body.idempotencyKey.trim().slice(0, 80)
       : null;
@@ -196,6 +199,24 @@ export async function POST(request: Request) {
         }
       } catch (idemErr) {
         console.error('Idempotency cache read failed (continuing):', idemErr);
+      }
+    }
+
+    // Release any prior unpaid pending checkout for this same user before claiming new stock
+    if (finalUserId) {
+      try {
+        const { firestoreService } = await import('@/lib/firestore');
+        const userPending = await firestoreService.queryDocs('pending_checkouts', {
+          where: [
+            { field: 'user_id', op: '==', value: finalUserId },
+            { field: 'status', op: '==', value: 'pending' },
+          ],
+        });
+        for (const prev of userPending) {
+          await releasePendingOrder(prev.id, 'cancelled');
+        }
+      } catch (prevErr) {
+        console.warn('[orders/create] Prior pending cleanup warning:', prevErr);
       }
     }
 
@@ -772,7 +793,7 @@ export async function POST(request: Request) {
       : 'pending_payment';
 
     const holdExpiresAt = isRazorpayConfigured
-      ? new Date(Date.now() + 10 * 60 * 1000) // 10 minute hold
+      ? new Date(Date.now() + 15 * 60 * 1000) // 15 minute hold
       : null;
 
     let razorpayOrderId: string | null = null;
@@ -845,6 +866,7 @@ export async function POST(request: Request) {
       courier_provider: shippingProvider === 'express' ? 'borzo' : (shippingProvider === 'standard' ? 'shiprocket' : null),
       hold_expires_at: holdExpiresAt ? holdExpiresAt.toISOString() : null,
       razorpay_order_id: razorpayOrderId,
+      idempotency_key: clientIdempotencyKey || null,
       created_at: new Date().toISOString(),
     };
 

@@ -782,6 +782,14 @@ export default function CheckoutPage() {
           modal: {
             ondismiss: function () {
               setIsProcessing(false);
+              if (orderData?.orderId) {
+                fetch('/api/orders/cancel-pending', {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({ orderId: orderData.orderId, reason: 'cancelled' }),
+                }).catch(() => {});
+              }
+              idempotencyKeyRef.current = `ck_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
               addToast('Payment not completed, you can try again', 'error');
             },
           },
@@ -790,6 +798,14 @@ export default function CheckoutPage() {
         const rzp = new (window as any).Razorpay(options);
         rzp.on('payment.failed', function (resp: any) {
           setIsProcessing(false);
+          if (orderData?.orderId) {
+            fetch('/api/orders/cancel-pending', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ orderId: orderData.orderId, reason: 'payment_failed' }),
+            }).catch(() => {});
+          }
+          idempotencyKeyRef.current = `ck_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
           addToast(
             `Payment failed: ${resp?.error?.description || 'Please try another payment method.'}`,
             'error'

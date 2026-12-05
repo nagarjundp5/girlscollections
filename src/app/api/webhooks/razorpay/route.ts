@@ -181,6 +181,26 @@ export async function POST(request: Request) {
       // the function returns the existing order without inserting again.
       let confirmedOrder;
       try {
+        // If this checkout was previously cancelled/expired and its Redis stock was released,
+        // re-reserve stock before confirming; if unavailable, trigger auto-refund.
+        if (checkout.stock_released === true && Array.isArray(checkout.items)) {
+          const { tryClaimUnitSafe, releaseUnitSafe } = await import('@/lib/stock-gate');
+          const reClaimed: Array<{ productId: string; size: string; quantity: number }> = [];
+          for (const item of checkout.items) {
+            const pid = item.variantId || item.id || item.productId;
+            const size = item.size;
+            const qty = Number(item.quantity ?? 1);
+            if (!pid || !size) continue;
+            const claimRes = await tryClaimUnitSafe(pid, size, qty);
+            if (!claimRes.success) {
+              for (const rc of reClaimed) {
+                await releaseUnitSafe(rc.productId, rc.size, rc.quantity);
+              }
+              throw new Error(`OUT_OF_STOCK_REFUND:${item.name || 'Item'}`);
+            }
+            reClaimed.push({ productId: pid, size, quantity: qty });
+          }
+        }
         confirmedOrder = await confirmAndWriteOrder(checkout, payment.id);
       } catch (confirmErr: any) {
         if (confirmErr?.message?.startsWith('OUT_OF_STOCK_REFUND:')) {
@@ -285,10 +305,10 @@ export async function POST(request: Request) {
           payload.payload?.order?.entity?.notes?.order_id ||
           null;
         if (internalOrderId) {
+          const { releasePendingOrder } = await import('@/lib/releasePendingOrder');
+          await releasePendingOrder(internalOrderId, 'payment_failed').catch(() => {});
           await firestoreService.updateDoc('pending_checkouts', internalOrderId, {
-            status: 'payment_failed',
             payment_id: payment.id,
-            updated_at: new Date().toISOString(),
           }).catch(() => {});
         }
       }

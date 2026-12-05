@@ -26,6 +26,10 @@ export async function GET(request: Request) {
     const productId = searchParams.get('productId');
     const size = searchParams.get('size');
 
+    // Opportunistically expire stale pending checkouts (>15m) at most once/60s
+    const { cleanupStalePendingCheckouts } = await import('@/lib/releasePendingOrder');
+    await cleanupStalePendingCheckouts(15).catch(() => {});
+
     if (!productId || !size) {
       return NextResponse.json({ error: 'Missing productId or size parameters' }, { status: 400 });
     }
