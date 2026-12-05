@@ -1,11 +1,11 @@
 import React from 'react';
-import Link from 'next/link';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { Product } from '@/data/shopData';
 import { formatCardSize, FormattedCardSize } from '@/lib/size-display';
 import { WishlistHeartIsland } from './WishlistHeartIsland';
 import { SizeBoxesIsland } from './SizeBoxesIsland';
 import { PlpCardImage } from './PlpCardImage';
+import { ProductLink } from '@/components/ui/ProductLink';
 
 interface ProductCardProps {
   product: Product;
@@ -76,10 +76,10 @@ export const ProductCard: React.FC<ProductCardProps> = ({
                   key={`${product.id}-slide-${imgIdx}-${imgRaw}`}
                   className="w-full h-full shrink-0 snap-start snap-always relative"
                 >
-                  <Link
+                  <ProductLink
                     href={`/shop/${product.slug}`}
                     className="block w-full h-full relative"
-                    prefetch={index < 4}
+                    eagerPrefetch={index < 6}
                   >
                     <PlpCardImage
                       src={imgRaw}
@@ -87,17 +87,17 @@ export const ProductCard: React.FC<ProductCardProps> = ({
                       alt={`${product.name} - View ${imgIdx + 1}`}
                       eager={imgIdx === 0 && isEager}
                     />
-                  </Link>
+                  </ProductLink>
                 </div>
               );
             })}
           </div>
         ) : primaryImgRaw ? (
           /* Single Image */
-          <Link
+          <ProductLink
             href={`/shop/${product.slug}`}
             className="block w-full h-full relative"
-            prefetch={index < 4}
+            eagerPrefetch={index < 6}
           >
             <PlpCardImage
               src={primaryImgRaw}
@@ -105,7 +105,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
               alt={product.name}
               eager={isEager}
             />
-          </Link>
+          </ProductLink>
         ) : (
           <div className="w-full h-full flex items-center justify-center bg-[#FAF8F5] text-neutral-400 font-sans text-xs">
             No Image
@@ -169,10 +169,10 @@ export const ProductCard: React.FC<ProductCardProps> = ({
       </div>
 
       {/* Text Info Under the Image (Left aligned, 12px padding) */}
-      <Link
+      <ProductLink
         href={`/shop/${product.slug}`}
         className="block p-3 text-left"
-        prefetch={index < 4}
+        eagerPrefetch={index < 6}
       >
         {/* Product Title: UPPERCASE 13px (14px desktop), weight 400, dark #1C1417, 1 line with ellipsis */}
         <h3 className="font-sans text-[14px] font-semibold text-[#1A1E3A] line-clamp-2 min-h-[38px] leading-snug">
@@ -196,7 +196,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
             </>
           )}
         </div>
-      </Link>
+      </ProductLink>
     </div>
   );
 };

@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef } from 'react';
-import { useAuth } from '@clerk/nextjs';
+import { usePathname } from 'next/navigation';
 
 function getOrSetVisitorId(): string {
   if (typeof window === 'undefined') return '';
@@ -9,22 +9,17 @@ function getOrSetVisitorId(): string {
   const STORAGE_KEY = 'tgc_vid';
   let vid = '';
 
-  // 1. Try reading from cookie
   const cookieMatch = document.cookie.match(new RegExp('(?:^|; )' + STORAGE_KEY + '=([^;]*)'));
   if (cookieMatch && cookieMatch[1]) {
     vid = decodeURIComponent(cookieMatch[1]);
   }
 
-  // 2. Try reading from localStorage if cookie absent
   if (!vid) {
     try {
       vid = localStorage.getItem(STORAGE_KEY) || '';
-    } catch {
-      // Storage access blocked
-    }
+    } catch {}
   }
 
-  // 3. Generate new persistent Visitor ID if not found
   if (!vid) {
     if (typeof crypto !== 'undefined' && crypto.randomUUID) {
       vid = 'vid_' + crypto.randomUUID().replace(/-/g, '');
@@ -33,45 +28,43 @@ function getOrSetVisitorId(): string {
     }
   }
 
-  // 4. Save across cookie (1 year max-age) and localStorage for persistence
   try {
     document.cookie = `${STORAGE_KEY}=${encodeURIComponent(vid)}; Path=/; Max-Age=31536000; SameSite=Lax`;
     localStorage.setItem(STORAGE_KEY, vid);
-  } catch {
-    // Ignore cookie write errors
-  }
+  } catch {}
 
   return vid;
 }
 
-const HEARTBEAT_INTERVAL_MS = 5 * 60 * 1000; // 5 minutes
+const HEARTBEAT_INTERVAL_MS = 120 * 1000; // 120s while visible
 
 export function VisitorTracker() {
+  const pathname = usePathname();
   const intervalRef = useRef<NodeJS.Timeout | null>(null);
-  const { userId: clerkUserId } = useAuth();
-  const clerkUserIdRef = useRef(clerkUserId);
-  clerkUserIdRef.current = clerkUserId;
+  const lastSentRef = useRef<number>(0);
+
+  const isExcluded = pathname?.startsWith('/admin');
 
   useEffect(() => {
+    if (isExcluded) return;
     const vid = getOrSetVisitorId();
     if (!vid) return;
 
-    const sendHeartbeat = () => {
-      // Do not send if tab is hidden
-      if (document.visibilityState === 'hidden') return;
+    const sendBeaconHeartbeat = (force = false) => {
+      if (document.visibilityState !== 'visible') return;
+      const now = Date.now();
+      if (!force && now - lastSentRef.current < 15000) return;
+      lastSentRef.current = now;
 
-      fetch('/api/visitors/heartbeat', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ vid }),
-        keepalive: true,
-      }).catch(() => {});
-
-      const hasSessionCookie = typeof document !== 'undefined' && document.cookie.includes('tgc_session=');
-      if (clerkUserIdRef.current || hasSessionCookie) {
-        fetch('/api/auth/heartbeat', {
+      const payload = JSON.stringify({ vid });
+      if (typeof navigator !== 'undefined' && typeof navigator.sendBeacon === 'function') {
+        const blob = new Blob([payload], { type: 'application/json' });
+        navigator.sendBeacon('/api/visitors/heartbeat', blob);
+      } else {
+        fetch('/api/visitors/heartbeat', {
           method: 'POST',
-          credentials: 'include',
+          headers: { 'Content-Type': 'application/json' },
+          body: payload,
           keepalive: true,
         }).catch(() => {});
       }
@@ -79,7 +72,7 @@ export function VisitorTracker() {
 
     const startInterval = () => {
       if (intervalRef.current) clearInterval(intervalRef.current);
-      intervalRef.current = setInterval(sendHeartbeat, HEARTBEAT_INTERVAL_MS);
+      intervalRef.current = setInterval(() => sendBeaconHeartbeat(false), HEARTBEAT_INTERVAL_MS);
     };
 
     const stopInterval = () => {
@@ -89,22 +82,18 @@ export function VisitorTracker() {
       }
     };
 
-    // Initial heartbeat after 1.5s idle delay (minimal impact on initial LCP)
+    // Send once on page load & on route change
     const initialTimer = setTimeout(() => {
-      if (document.visibilityState === 'visible') {
-        sendHeartbeat();
-      }
-    }, 1500);
+      sendBeaconHeartbeat(true);
+    }, 800);
 
-    // Start 5-min interval if page is currently visible
     if (document.visibilityState === 'visible') {
       startInterval();
     }
 
-    // Stop when tab is hidden, resume when tab is visible
     const handleVisibilityChange = () => {
       if (document.visibilityState === 'visible') {
-        sendHeartbeat();
+        sendBeaconHeartbeat(false);
         startInterval();
       } else {
         stopInterval();
@@ -118,7 +107,7 @@ export function VisitorTracker() {
       stopInterval();
       document.removeEventListener('visibilitychange', handleVisibilityChange);
     };
-  }, []);
+  }, [pathname, isExcluded]);
 
   return null;
 }

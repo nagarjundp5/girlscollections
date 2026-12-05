@@ -219,20 +219,36 @@ export default function CheckoutPage() {
     return () => clearTimeout(t);
   }, [mounted, currentStep]);
 
-  // Empty cart redirect to /cart
+  // Empty cart redirect to /cart (wait for auth & cart hydration, never show false-alarm toast)
   useEffect(() => {
-    if (mounted && hasHydrated && items.length === 0 && currentStep !== 3) {
-      addToast('Your bag is empty. Add items before checking out.', 'error');
+    if (mounted && hasHydrated && isLoaded && items.length === 0 && currentStep !== 3) {
       router.replace('/cart');
     }
-  }, [mounted, hasHydrated, items.length, currentStep, router, addToast]);
+  }, [mounted, hasHydrated, isLoaded, items.length, currentStep, router]);
 
-  // Fetch store config
+  // Fetch store config (cached in sessionStorage for 5 min)
   useEffect(() => {
+    try {
+      const cached = sessionStorage.getItem('tgc_store_config_v1');
+      if (cached) {
+        const parsed = JSON.parse(cached);
+        if (parsed?.ts && Date.now() - parsed.ts < 5 * 60 * 1000 && parsed.data) {
+          setStoreConfig({
+            razorpayActive: !!parsed.data.razorpayActive,
+            borzoFreeThreshold: parsed.data.borzoFreeThreshold ?? 149900,
+          });
+          if (!parsed.data.razorpayActive) setPaymentMethod('cod');
+          return;
+        }
+      }
+    } catch {}
     fetch('/api/config')
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
         if (data) {
+          try {
+            sessionStorage.setItem('tgc_store_config_v1', JSON.stringify({ ts: Date.now(), data }));
+          } catch {}
           setStoreConfig({
             razorpayActive: !!data.razorpayActive,
             borzoFreeThreshold: data.borzoFreeThreshold ?? 149900,

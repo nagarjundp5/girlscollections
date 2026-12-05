@@ -91,6 +91,7 @@ const MobileCard = memo(function MobileCard({
     <Link
       key={`${slideId}-card-${cardIndex}-${product.id}`}
       href={`/shop/${product.slug}`}
+      prefetch={false}
       className={`group relative overflow-hidden rounded-[20px] bg-zinc-900 w-full ${aspectClass} block cursor-pointer`}
       style={{
         opacity: isActive ? 1 : isPassed ? 0.35 : 0,
@@ -159,6 +160,7 @@ const DesktopCard = memo(function DesktopCard({
   return (
     <Link
       href={`/shop/${product.slug}`}
+      prefetch={false}
       className="group relative overflow-hidden rounded-[20px] bg-zinc-900 block flex-shrink-0 transition-all duration-250"
       style={{
         width: '280px',

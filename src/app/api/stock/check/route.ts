@@ -83,7 +83,7 @@ export async function GET(request: Request) {
         status: 200,
         headers: {
           'Content-Type': 'application/json',
-          'Cache-Control': 'public, s-maxage=30, stale-while-revalidate=15',
+          'Cache-Control': 'no-store, max-age=0',
         },
       }
     );

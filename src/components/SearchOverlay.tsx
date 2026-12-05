@@ -411,6 +411,7 @@ export const SearchOverlay: React.FC = () => {
                   <Link
                     key={prod.id}
                     href={`/shop/${prod.slug}`}
+                    prefetch={false}
                     onClick={() => {
                       saveRecent(prod.name);
                       setIsSearchOpen(false);

@@ -30,6 +30,11 @@ const nextConfig = {
   async redirects() {
     return [
       {
+        source: '/index',
+        destination: '/',
+        permanent: true,
+      },
+      {
         source: '/:path*',
         has: [{ type: 'host', value: 'thegirlscollections.com' }],
         destination: 'https://www.thegirlscollections.com/:path*',
@@ -39,6 +44,15 @@ const nextConfig = {
   },
   async headers() {
     return [
+      {
+        source: '/api/(cart|checkout|orders|user|stock|shipping|discount|wishlist|auth)/:path*',
+        headers: [
+          {
+            key: 'Cache-Control',
+            value: 'no-store, max-age=0',
+          },
+        ],
+      },
       {
         source: '/(.*)',
         headers: [

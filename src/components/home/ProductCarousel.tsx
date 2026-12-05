@@ -212,6 +212,7 @@ export const ProductCarousel: React.FC<ProductCarouselProps> = ({
                                 )}
                                 <Link
                                   href={`/shop/${product.slug}?size=${encodeURIComponent(size)}&target=${targetPref}`}
+                                  prefetch={false}
                                   className={`px-1 py-0.5 rounded-xs transition-colors ${
                                     isSoldOut
                                       ? 'line-through text-black/30 cursor-not-allowed pointer-events-none'

@@ -31,6 +31,7 @@ export default function EditProductCard({
   return (
     <Link
       href={`/shop/${product.slug}`}
+      prefetch={false}
       className="group flex flex-col bg-transparent w-full text-left"
       aria-label={`View ${product.name} — ₹${(product.price / 100).toLocaleString('en-IN')}`}
     >

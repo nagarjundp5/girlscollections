@@ -2,7 +2,7 @@ import React, { Suspense } from 'react';
 import HomePageClient from '@/components/home/HomePageClient';
 import { getHomepageSnapshot } from '@/lib/homepage-snapshot';
 
-export const revalidate = 300;
+export const revalidate = 120;
 
 async function HomeContent() {
   const snapshot = await getHomepageSnapshot();

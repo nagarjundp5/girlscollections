@@ -39,7 +39,7 @@ export const KidsEthnicFeatureSection: React.FC = () => {
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4 sm:gap-6">
           {kidsProducts.map((product) => (
             <div key={product.id} className="group relative flex flex-col bg-white overflow-hidden">
-              <Link href={`/shop/${product.slug}`} className="relative aspect-[3/4] w-full overflow-hidden bg-[#F9F8F6] block border border-navy/5">
+              <Link href={`/shop/${product.slug}`} prefetch={false} className="relative aspect-[3/4] w-full overflow-hidden bg-[#F9F8F6] block border border-navy/5">
                 <div className="absolute top-3 left-3 z-10">
                   <span className="px-2 py-0.5 text-[9px] font-sans font-semibold uppercase tracking-[0.14em] bg-navy text-white">
                     PURE SILK
@@ -57,7 +57,7 @@ export const KidsEthnicFeatureSection: React.FC = () => {
                 <span className="text-[9px] uppercase tracking-[0.18em] text-roseGold font-medium block">
                   100% Cotton Lined
                 </span>
-                <Link href={`/shop/${product.slug}`}>
+                <Link href={`/shop/${product.slug}`} prefetch={false}>
                   <h3 className="text-xs sm:text-sm font-sans font-medium uppercase tracking-[0.06em] text-navy hover:text-roseGold transition-colors truncate mt-0.5">
                     {product.name}
                   </h3>

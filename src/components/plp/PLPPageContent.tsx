@@ -88,15 +88,18 @@ export const PLPPageContent: React.FC<PLPPageContentProps> = ({
   const [sortModalOpen, setSortModalOpen] = useState(false);
 
   // Products and page-based pagination state
+  // If URL already has query params on first render (e.g. /shop?category=...),
+  // start with [] + loading skeleton so we NEVER flash the unfiltered default list.
+  const hasInitialUrlQuery = Boolean(searchParams.toString());
   const [products, setProducts] = useState<Product[]>(
-    initialProducts || allProducts || initialData?.products || []
+    hasInitialUrlQuery ? [] : (initialProducts || allProducts || initialData?.products || [])
   );
   const [page, setPage] = useState<number>(initialData?.page || 1);
   const [totalCount, setTotalCount] = useState<number>(
-    initialData?.total ?? (initialProducts || allProducts || initialData?.products || []).length
+    hasInitialUrlQuery ? 0 : (initialData?.total ?? (initialProducts || allProducts || initialData?.products || []).length)
   );
   const [hasMore, setHasMore] = useState<boolean>(initialHasMore ?? initialData?.hasMore ?? false);
-  const [isLoadingMore, setIsLoadingMore] = useState(false);
+  const [isLoadingMore, setIsLoadingMore] = useState(hasInitialUrlQuery);
 
   const loadMoreAbortRef = useRef<AbortController | null>(null);
   const loadMoreReqIdRef = useRef(0);
@@ -115,6 +118,7 @@ export const PLPPageContent: React.FC<PLPPageContentProps> = ({
       loadMoreAbortRef.current = null;
     }
     loadMoreReqIdRef.current += 1;
+    if (searchParams.toString()) return;
     setIsLoadingMore(false);
 
     if (initialData?.products) {
@@ -129,6 +133,69 @@ export const PLPPageContent: React.FC<PLPPageContentProps> = ({
       setHasMore(initialHasMore ?? false);
     }
   }, [initialData, initialProducts, initialHasMore]);
+
+  // Because /shop and /collection/[slug] are statically cached via ISR, fetch filtered/sorted
+  // results from cached /api/products/plp whenever URL searchParams are present, and add noindex.
+  const searchKey = searchParams.toString();
+  useEffect(() => {
+    const isFiltered =
+      searchParams.has('sort') ||
+      searchParams.has('filter') ||
+      searchParams.has('page') ||
+      searchParams.has('category') ||
+      searchParams.has('categories') ||
+      searchParams.has('target') ||
+      searchParams.has('sizes') ||
+      searchParams.has('colours') ||
+      searchParams.has('fabrics') ||
+      searchParams.has('occasions') ||
+      searchParams.has('minPrice') ||
+      searchParams.has('maxPrice') ||
+      searchParams.has('discount') ||
+      searchParams.has('inStock') ||
+      searchParams.has('q');
+
+    let metaEl = document.querySelector('meta[name="robots"][data-plp-noindex]') as HTMLMetaElement | null;
+    if (isFiltered) {
+      if (!metaEl) {
+        metaEl = document.createElement('meta');
+        metaEl.name = 'robots';
+        metaEl.setAttribute('data-plp-noindex', 'true');
+        document.head.appendChild(metaEl);
+      }
+      metaEl.content = 'noindex, follow';
+    } else if (metaEl) {
+      metaEl.remove();
+    }
+
+    if (!searchKey) return;
+
+    const controller = new AbortController();
+    const params = new URLSearchParams(searchKey);
+    if (initialCategory && !params.has('category') && !params.has('categories')) {
+      params.set('category', initialCategory);
+    }
+    if (!params.has('limit')) params.set('limit', '24');
+
+    setIsLoadingMore(true);
+    fetch(`/api/products/plp?${params.toString()}`, { signal: controller.signal })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!data || !Array.isArray(data.products)) return;
+        setProducts(data.products);
+        setPage(data.page || 1);
+        if (typeof data.total === 'number') setTotalCount(data.total);
+        setHasMore(Boolean(data.hasMore));
+      })
+      .catch((err) => {
+        if (err?.name !== 'AbortError') console.warn('[PLP filter fetch]:', err);
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setIsLoadingMore(false);
+      });
+
+    return () => controller.abort();
+  }, [searchKey, initialCategory, searchParams]);
 
   // Parse filters from URL
   const currentFilters: DraftFilters = useMemo(() => {

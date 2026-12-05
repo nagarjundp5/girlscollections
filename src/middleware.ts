@@ -71,6 +71,7 @@ export const config = {
     '/checkout/:path*',
     '/orders/:path*',
     '/profile/:path*',
+    '/wishlist/:path*',
     '/sign-in/:path*',
     '/sign-up/:path*',
     '/sso-callback',
@@ -79,6 +80,13 @@ export const config = {
     '/staff-portal/:path*',
     '/api/auth/:path*',
     '/api/admin/:path*',
+    '/api/wishlist/:path*',
+    '/api/cart/:path*',
+    '/api/checkout/:path*',
+    '/api/orders/:path*',
+    '/api/user/:path*',
+    '/api/push/subscribe',
+    '/api/drift-mode/:path*',
   ],
 };
 

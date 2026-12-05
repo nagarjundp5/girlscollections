@@ -3,17 +3,29 @@ import { PLPPageContent } from '@/components/plp/PLPPageContent';
 import { getPlpData } from '@/lib/plp-cache';
 
 export const revalidate = 300;
+export const dynamicParams = true;
+
+export async function generateStaticParams() {
+  try {
+    const { dbHttp } = await import('@/db');
+    const schema = await import('@/db/schema');
+    const rows = await dbHttp
+      .select({ slug: schema.categories.slug })
+      .from(schema.categories);
+    return rows.map((r: { slug: string }) => ({ slug: r.slug }));
+  } catch {
+    return [];
+  }
+}
 
 interface CollectionPageProps {
   params: {
     slug: string;
   };
-  searchParams?: Record<string, string | string[] | undefined>;
 }
 
-export default async function CollectionPage({ params, searchParams = {} }: CollectionPageProps) {
+export default async function CollectionPage({ params }: CollectionPageProps) {
   const { data } = await getPlpData({
-    ...searchParams,
     category: params.slug,
   });
 

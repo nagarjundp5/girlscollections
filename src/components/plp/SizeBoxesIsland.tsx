@@ -41,6 +41,7 @@ export const SizeBoxesIsland: React.FC<SizeBoxesIslandProps> = ({ slug, sizes })
             <Link
               key={idx}
               href={`/shop/${slug}?size=${encodeURIComponent(s.sizeParam)}`}
+              prefetch={false}
               onClick={(e) => e.stopPropagation()}
               title={`Select ${s.label}`}
               className="w-7 h-7 min-w-[28px] min-h-[28px] border border-neutral-300 bg-white hover:bg-[#1C1417] hover:border-[#1C1417] text-[#1C1417] hover:text-white text-[11px] font-sans font-medium flex items-center justify-center transition-colors select-none cursor-pointer"

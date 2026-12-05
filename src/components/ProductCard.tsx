@@ -1,12 +1,12 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import Link from 'next/link';
 import { Product } from '@/data/shopData';
 import { useShop } from '@/context/ShopContext';
 import { LuxuryHeartButton } from '@/components/LuxuryHeartButton';
 import { clCard34 } from '@/lib/cloudinary';
 import { formatSizeLabel } from '@/lib/formatSizeLabel';
+import { ProductLink } from '@/components/ui/ProductLink';
 
 interface ProductCardProps {
   product: Product;
@@ -81,9 +81,9 @@ export const ProductCard: React.FC<ProductCardProps> = ({
     >
       {/* 3:4 Uniform Card Image */}
       <div className="relative w-full aspect-[3/4] overflow-hidden block rounded-t-2xl bg-[#FAF8F5]">
-        <Link
+        <ProductLink
           href={`/shop/${product.slug}`}
-          prefetch={false}
+          eagerPrefetch={index < 6}
           className={`relative w-full h-full block overflow-hidden ${
             archShape ? 'arch-frame-sm arch-inner' : ''
           }`}
@@ -157,7 +157,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
               <p className="text-sm font-sans font-semibold text-[#1A1E3A] mt-1">{product.name}</p>
             </div>
           )}
-        </Link>
+        </ProductLink>
       </div>
 
       {/* Product Details Section */}
@@ -183,11 +183,11 @@ export const ProductCard: React.FC<ProductCardProps> = ({
         )}
 
         {/* Title */}
-        <Link href={`/shop/${product.slug}`}>
+        <ProductLink href={`/shop/${product.slug}`} eagerPrefetch={index < 6}>
           <h3 className="text-sm sm:text-base font-sans font-semibold text-[#1A1E3A] group-hover:text-[#D94F7E] transition-colors leading-snug line-clamp-2 min-h-[40px]">
             {product.name}
           </h3>
-        </Link>
+        </ProductLink>
 
         {/* Pricing */}
         <div className="mt-1.5 flex items-baseline gap-2.5">

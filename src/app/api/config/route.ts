@@ -3,7 +3,7 @@ import { SHOP_TEL_LINK } from '@/config/site';
 import { db } from '@/db';
 import * as schema from '@/db/schema';
 
-export const dynamic = 'force-dynamic';
+export const revalidate = 300;
 
 export async function GET() {
   try {
@@ -35,20 +35,27 @@ export async function GET() {
     const razorpayActive = rzConfig.isConfigured;
     const razorpayKeyId = rzConfig.isConfigured ? rzConfig.keyId : '';
 
-    return NextResponse.json({
-      razorpayActive,
-      razorpayKeyId: razorpayActive ? razorpayKeyId : '',
-      freeShippingThreshold: 0, // Free Shipping Sale (₹0)
-      defaultShippingCharge: 0, // Free Shipping Sale (₹0)
-      codFee: 0,                // Free Shipping Sale (₹0)
-      whatsappNumber: SHOP_TEL_LINK,
-      blrPincodeRanges,
-      borzoSurcharge,
-      borzoFreeThreshold,
-      borzoCutoffStart,
-      borzoCutoffEnd,
-      borzoPickupAddress,
-    });
+    return NextResponse.json(
+      {
+        razorpayActive,
+        razorpayKeyId: razorpayActive ? razorpayKeyId : '',
+        freeShippingThreshold: 0, // Free Shipping Sale (₹0)
+        defaultShippingCharge: 0, // Free Shipping Sale (₹0)
+        codFee: 0, // Free Shipping Sale (₹0)
+        whatsappNumber: SHOP_TEL_LINK,
+        blrPincodeRanges,
+        borzoSurcharge,
+        borzoFreeThreshold,
+        borzoCutoffStart,
+        borzoCutoffEnd,
+        borzoPickupAddress,
+      },
+      {
+        headers: {
+          'Cache-Control': 'public, s-maxage=300, stale-while-revalidate=600',
+        },
+      }
+    );
   } catch (error) {
     console.error('Config fetch API error:', error);
     return NextResponse.json({ error: 'Failed to fetch public store config' }, { status: 500 });

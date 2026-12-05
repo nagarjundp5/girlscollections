@@ -7,7 +7,23 @@ import { getSiteUrl } from '@/lib/getSiteUrl';
 import { cl } from '@/lib/cloudinary';
 import { PDPClientView } from './PDPClientView';
 
-export const revalidate = 3600; // ISR revalidation (1 hour, purged by admin write hooks)
+export const revalidate = 300; // ISR revalidation (5 min, purged by admin write hooks)
+export const dynamicParams = true;
+
+export async function generateStaticParams() {
+  try {
+    const { dbHttp } = await import('@/db');
+    const schema = await import('@/db/schema');
+    const { eq } = await import('drizzle-orm');
+    const rows = await dbHttp
+      .select({ slug: schema.products.slug })
+      .from(schema.products)
+      .where(eq(schema.products.is_active, true));
+    return rows.map((r: { slug: string }) => ({ slug: r.slug }));
+  } catch {
+    return [];
+  }
+}
 
 interface PDPPageProps {
   params: {

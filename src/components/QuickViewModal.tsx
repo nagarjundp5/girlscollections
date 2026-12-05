@@ -121,6 +121,7 @@ export const QuickViewModal: React.FC = () => {
 
             <Link
               href={`/shop/${product.slug}`}
+              prefetch={false}
               onClick={() => setQuickViewProduct(null)}
               className="w-full flex items-center justify-center gap-1.5 py-2 text-xs font-sans font-bold uppercase tracking-widest text-zariGold hover:text-inkNavy transition-colors text-center"
             >

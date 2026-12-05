@@ -7,9 +7,23 @@ export default function robots(): MetadataRoute.Robots {
   return {
     rules: {
       userAgent: '*',
-      allow: '/',
-      disallow: ['/admin/', `/${adminSlug}/`, `/${staffSlug}/`, '/api/admin/'],
+      allow: ['/', '/shop', '/shop/', '/collection/'],
+      disallow: [
+        '/api/',
+        '/admin',
+        '/admin/',
+        `/${adminSlug}/`,
+        `/${staffSlug}/`,
+        '/cart',
+        '/checkout',
+        '/profile',
+        '/account',
+        '/sign-in',
+        '/*?sort=',
+        '/*?filter=',
+        '/*?page=',
+      ],
     },
-    sitemap: 'https://thegirlscollections.com/sitemap.xml',
+    sitemap: 'https://www.thegirlscollections.com/sitemap.xml',
   };
 }

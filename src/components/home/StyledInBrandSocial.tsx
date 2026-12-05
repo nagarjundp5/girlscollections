@@ -121,6 +121,7 @@ export const StyledInBrandSocial: React.FC = () => {
 
                 <Link
                   href={`/shop/${look.productSlug}`}
+                  prefetch={false}
                   className="px-3 py-1.5 rounded-full bg-navy text-ivory text-[10px] font-bold uppercase tracking-wider hover:bg-roseGold hover:text-navy transition-colors shrink-0 inline-flex items-center space-x-1"
                 >
                   <span>Shop Look</span>

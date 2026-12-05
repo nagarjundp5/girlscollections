@@ -131,11 +131,11 @@ export const ProductGrid: React.FC<ProductGridProps> = ({
         } ${desktopColumns === 3 ? 'sm:grid-cols-3' : 'sm:grid-cols-3 lg:grid-cols-4'}`}
       >
         {[...Array(8)].map((_, i) => (
-          <div key={i} className="w-full flex flex-col bg-[#F3EFEA]/60">
-            <div className="w-full aspect-[2/3] bg-neutral-200/60 animate-pulse" />
+          <div key={i} className="w-full flex flex-col bg-white">
+            <div className="w-full aspect-[3/4] bg-[#FAF6EE]" />
             <div className="p-3 space-y-2">
-              <div className="h-3 w-3/4 bg-neutral-200 animate-pulse" />
-              <div className="h-4 w-1/3 bg-neutral-200 animate-pulse" />
+              <div className="h-3 w-3/4 bg-[#EFE7E2] rounded" />
+              <div className="h-4 w-1/3 bg-[#EFE7E2] rounded" />
             </div>
           </div>
         ))}

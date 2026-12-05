@@ -89,6 +89,7 @@ export const EditorialProductFeature: React.FC<EditorialProductFeatureProps> = (
             <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-4">
               <Link
                 href={`/shop/${product.slug}`}
+                prefetch={false}
                 className="flex-1 inline-flex items-center justify-center gap-2 px-6 py-3.5 bg-inkNavy text-white hover:bg-zariGold transition-colors rounded-md text-xs font-sans font-bold uppercase tracking-widest text-center shadow-md group"
               >
                 <span>EXPLORE PIECE</span>
