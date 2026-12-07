@@ -130,7 +130,7 @@ export default function WishlistPage() {
                     >
                       {sizeStrings.map((s: string) => (
                         <option key={s} value={s}>
-                          Size: {formatSizeLabel(s)}
+                          {(product as any).gender === 'kids' || (product as any).target === 'kids' ? 'Age' : 'Size'}: {formatSizeLabel(s, (product as any).gender === 'kids' || (product as any).target === 'kids')}
                         </option>
                       ))}
                     </select>

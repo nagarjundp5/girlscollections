@@ -194,9 +194,10 @@ export async function POST(
           const isCod =
             order.payment_mode === 'cod' ||
             order.payment_type === 'cod' ||
+            order.payment_type === 'cod_with_deposit' ||
             order.payment_status === 'partially_paid';
           const remainingPaise = isCod
-            ? (order.cod_balance || order.remaining_amount || Math.max(0, order.total - (order.advance_paid || 20000)))
+            ? Math.max(0, order.total - (order.advance_paid || 20000))
             : 0;
 
           const shipResult = await ShiprocketAdapter.createOrder({

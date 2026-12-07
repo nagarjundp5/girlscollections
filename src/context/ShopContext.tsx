@@ -401,6 +401,10 @@ export const ShopProvider: React.FC<{ children: React.ReactNode }> = ({ children
     // Auto open cart drawer when adding item + haptic feedback
     haptic('success');
     setIsCartOpen(true);
+
+    if (!isSignedIn && typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('tgc:guest-engagement', { detail: { type: 'bag' } }));
+    }
   };
 
   const removeFromCart = (cartItemId: string) => {
@@ -426,7 +430,12 @@ export const ShopProvider: React.FC<{ children: React.ReactNode }> = ({ children
       currentlyLiked ? prev.filter((id) => id !== productId) : (prev.includes(productId) ? prev : [productId, ...prev])
     );
 
-    if (!isSignedIn) return;
+    if (!isSignedIn) {
+      if (nextLiked && typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('tgc:guest-engagement', { detail: { type: 'wishlist' } }));
+      }
+      return;
+    }
 
     // Sync immediately to Firestore API so navigating to /wishlist right after tapping never races
     (async () => {

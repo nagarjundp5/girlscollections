@@ -1,8 +1,9 @@
-import { KIDS_MASTER_SIZES, WOMEN_MASTER_SIZES } from '@/data/masterSizes';
+import { KIDS_MASTER_SIZES } from '@/data/masterSizes';
+import { formatSizeLabel, isKidsGender } from '@/lib/formatSizeLabel';
 
 export interface FormattedCardSize {
   raw: string;
-  label: string; // Compact readable label e.g. "S", "M", "Size 22", "4 yrs"
+  label: string; // Compact readable label e.g. "S", "M", "22Y", "3-4Y"
   inStock: boolean;
   sizeParam: string; // The URL query param e.g. "k22" or "M"
 }
@@ -11,7 +12,7 @@ export interface FormattedCardSize {
 const KIDS_LOOKUP = new Map<string, { label: string; ageRange?: string; numericSize?: string }>();
 KIDS_MASTER_SIZES.forEach((s) => {
   KIDS_LOOKUP.set(s.code.toLowerCase(), {
-    label: `Size ${s.numeric_size || s.code.replace(/\D/g, '')}`,
+    label: formatSizeLabel(s.numeric_size || s.code, true),
     ageRange: s.age_range,
     numericSize: s.numeric_size,
   });
@@ -26,30 +27,19 @@ export function formatCardSize(
 
   const clean = sizeStr.trim();
   const lower = clean.toLowerCase();
+  const isKids = isKidsGender(target);
 
-  // 1. Check Kids size
-  if (lower.startsWith('k') && /k\d+/.test(lower)) {
-    const num = lower.replace(/\D/g, '');
-    const meta = KIDS_LOOKUP.get(lower);
+  // 1. Check Kids size (explicit target or k-prefixed code)
+  if (isKids || (lower.startsWith('k') && /k\d+/.test(lower))) {
     return {
       raw: clean,
-      label: meta?.numericSize ? `${meta.numericSize}` : num,
+      label: formatSizeLabel(clean, true),
       inStock,
       sizeParam: clean,
     };
   }
 
-  // 2. Check if numeric for kids
-  if (/^\d{2}$/.test(clean) && (target === 'kids' || Number(clean) <= 30)) {
-    return {
-      raw: clean,
-      label: clean,
-      inStock,
-      sizeParam: clean,
-    };
-  }
-
-  // 3. Women alpha sizes
+  // 2. Women alpha sizes
   const womenUpper = clean.toUpperCase();
   if (['XS', 'S', 'M', 'L', 'XL', 'XXL', '2XL', '3XL', '4XL', '5XL', '6XL', 'FS'].includes(womenUpper)) {
     return {

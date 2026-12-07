@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Product } from '@/data/shopData';
 import { useShop } from '@/context/ShopContext';
 import { LuxuryHeartButton } from '@/components/LuxuryHeartButton';
@@ -26,7 +26,7 @@ function formatCategoryLabel(cat?: string): string {
     .join(' ');
 }
 
-export const ProductCard: React.FC<ProductCardProps> = ({
+export const ProductCard: React.FC<ProductCardProps> = React.memo(({
   product,
   priorityImage = false,
   variant = 'grid',
@@ -34,11 +34,18 @@ export const ProductCard: React.FC<ProductCardProps> = ({
   index = 99,
 }) => {
   const { toggleWishlist, isInWishlist } = useShop();
-  const [isHovered, setIsHovered] = useState(false);
   const [retryStep, setRetryStep] = useState<0 | 1 | 2 | 3>(0);
+  const [activeSlide, setActiveSlide] = useState(0);
+  const touchStartRef = useRef<{ x: number; y: number } | null>(null);
+  const didSwipeRef = useRef(false);
+  const scrollRafRef = useRef<number | null>(null);
 
-  const primaryRaw = product.images?.[0] || '';
-  const secondaryRaw = product.images?.[1] || '';
+  const productImages = Array.isArray(product.images)
+    ? product.images.filter((img) => typeof img === 'string' && img.trim() !== '').slice(0, 5)
+    : [];
+  const primaryRaw = productImages[0] || '';
+  const secondaryRaw = productImages[1] || '';
+  const hasMultipleImages = productImages.length > 1;
   const isEager = priorityImage || index < 8;
 
   useEffect(() => {
@@ -73,51 +80,112 @@ export const ProductCard: React.FC<ProductCardProps> = ({
 
   return (
     <div
-      onMouseEnter={() => setIsHovered(true)}
-      onMouseLeave={() => setIsHovered(false)}
       className={`group relative flex flex-col rounded-2xl overflow-hidden bg-white border border-[#EADFD6] shadow-[0_2px_10px_rgba(28,20,23,0.04)] select-none p-0 transition-opacity duration-300 ${
         variant === 'rail' ? 'w-full' : 'w-full'
       }`}
     >
       {/* 3:4 Uniform Card Image */}
       <div className="relative w-full aspect-[3/4] overflow-hidden block rounded-t-2xl bg-[#FAF8F5]">
-        <ProductLink
-          href={`/shop/${product.slug}`}
-          eagerPrefetch={index < 6}
-          className={`relative w-full h-full block overflow-hidden ${
-            archShape ? 'arch-frame-sm arch-inner' : ''
-          }`}
-        >
-          {/* Soft Animated Badge */}
-          <div className="absolute top-2.5 left-2.5 z-10 flex flex-col gap-1">
-            {tagText && (
-              <span
-                className={`px-2.5 py-0.5 text-[9.5px] sm:text-[10px] font-sans font-bold uppercase tracking-wider shadow-xs border border-zariGold/30 block rounded-full ${
-                  isSaleTag ? 'bg-oxblood text-white' : 'bg-gold-gradient text-white'
-                }`}
+        {/* Soft Animated Badge */}
+        <div className="absolute top-2.5 left-2.5 z-10 flex flex-col gap-1 pointer-events-none">
+          {tagText && (
+            <span
+              className={`px-2.5 py-0.5 text-[9.5px] sm:text-[10px] font-sans font-bold uppercase tracking-wider shadow-xs border border-zariGold/30 block rounded-full ${
+                isSaleTag ? 'bg-oxblood text-white' : 'bg-gold-gradient text-white'
+              }`}
+            >
+              {tagText}
+            </span>
+          )}
+          {discountPercent > 0 && (
+            <span className="px-2 py-0.5 text-[9px] font-sans font-bold uppercase tracking-wider bg-roseGold/90 text-white rounded-full shadow-2xs border border-roseGold/30">
+              {discountPercent}% OFF
+            </span>
+          )}
+        </div>
+
+        {/* Wishlist Heart Icon Button (Top-Right) */}
+        <div className="absolute top-2 right-2 z-20">
+          <LuxuryHeartButton
+            isLiked={inWishlist}
+            onToggle={handleWishlistClick}
+            size="md"
+          />
+        </div>
+
+        {hasMultipleImages ? (
+          <div
+            className={`w-full h-full flex overflow-x-auto snap-x snap-mandatory no-scrollbar select-none ${
+              archShape ? 'arch-frame-sm arch-inner' : ''
+            }`}
+            style={{
+              scrollSnapType: 'x mandatory',
+              touchAction: 'pan-y pinch-zoom',
+              WebkitOverflowScrolling: 'touch',
+            }}
+            onTouchStart={(e) => {
+              const t = e.touches[0];
+              touchStartRef.current = { x: t.clientX, y: t.clientY };
+              didSwipeRef.current = false;
+            }}
+            onTouchMove={(e) => {
+              if (!touchStartRef.current) return;
+              const t = e.touches[0];
+              if (Math.abs(t.clientX - touchStartRef.current.x) > 8) {
+                didSwipeRef.current = true;
+              }
+            }}
+            onClickCapture={(e) => {
+              if (didSwipeRef.current) {
+                e.preventDefault();
+                e.stopPropagation();
+                didSwipeRef.current = false;
+              }
+            }}
+            onScroll={(e) => {
+              const el = e.currentTarget;
+              if (scrollRafRef.current !== null) return;
+              scrollRafRef.current = window.requestAnimationFrame(() => {
+                scrollRafRef.current = null;
+                const w = el.clientWidth;
+                if (w > 0) {
+                  const idx = Math.round(el.scrollLeft / w);
+                  setActiveSlide(idx);
+                }
+              });
+            }}
+          >
+            {productImages.map((imgRaw, imgIdx) => (
+              <div
+                key={`${product.id}-slide-${imgIdx}`}
+                className="w-full h-full shrink-0 snap-start snap-always relative"
               >
-                {tagText}
-              </span>
-            )}
-            {discountPercent > 0 && (
-              <span className="px-2 py-0.5 text-[9px] font-sans font-bold uppercase tracking-wider bg-roseGold/90 text-white rounded-full shadow-2xs border border-roseGold/30 animate-pulse">
-                {discountPercent}% OFF
-              </span>
-            )}
+                <ProductLink
+                  href={`/shop/${product.slug}`}
+                  eagerPrefetch={index < 6}
+                  className="block w-full h-full relative"
+                >
+                  <img
+                    src={clCard34(imgRaw)}
+                    alt={`${product.name} - View ${imgIdx + 1}`}
+                    loading={imgIdx === 0 && isEager ? 'eager' : 'lazy'}
+                    decoding={imgIdx === 0 && isEager ? 'sync' : 'async'}
+                    fetchPriority={imgIdx === 0 && isEager ? 'high' : 'auto'}
+                    className="w-full h-full object-cover block rounded-t-2xl"
+                  />
+                </ProductLink>
+              </div>
+            ))}
           </div>
-
-          {/* Wishlist Heart Icon Button (Top-Right) */}
-          <div className="absolute top-2 right-2 z-20">
-            <LuxuryHeartButton
-              isLiked={inWishlist}
-              onToggle={handleWishlistClick}
-              size="md"
-            />
-          </div>
-
-          {/* Primary Image */}
-          {primaryRaw && retryStep < 3 && !(retryStep === 2 && !secondaryRaw) ? (
-            <>
+        ) : (
+          <ProductLink
+            href={`/shop/${product.slug}`}
+            eagerPrefetch={index < 6}
+            className={`relative w-full h-full block overflow-hidden ${
+              archShape ? 'arch-frame-sm arch-inner' : ''
+            }`}
+          >
+            {primaryRaw && retryStep < 3 && !(retryStep === 2 && !secondaryRaw) ? (
               <img
                 src={
                   retryStep === 1
@@ -139,25 +207,28 @@ export const ProductCard: React.FC<ProductCardProps> = ({
                 }}
                 className="w-full h-full object-cover block rounded-t-2xl"
               />
+            ) : (
+              <div className="w-full h-full bg-[#FAF6EE] flex flex-col items-center justify-center p-4 text-center text-[#1A1E3A]">
+                <span className="text-xs font-medium text-[#6B6F85]">{formatCategoryLabel(product.category)}</span>
+                <p className="text-sm font-sans font-semibold text-[#1A1E3A] mt-1">{product.name}</p>
+              </div>
+            )}
+          </ProductLink>
+        )}
 
-              {/* Hover Crossfade Image — only mount when hovered to save mobile payload */}
-              {secondaryRaw && isHovered && retryStep === 0 && (
-                <img
-                  src={clCard34(secondaryRaw)}
-                  alt={`${product.name} hover view`}
-                  loading="lazy"
-                  decoding="async"
-                  className="hidden md:block w-full h-full object-cover absolute inset-0 rounded-t-2xl"
-                />
-              )}
-            </>
-          ) : (
-            <div className="w-full h-full bg-[#FAF6EE] flex flex-col items-center justify-center p-4 text-center text-[#1A1E3A]">
-              <span className="text-xs font-medium text-[#6B6F85]">{formatCategoryLabel(product.category)}</span>
-              <p className="text-sm font-sans font-semibold text-[#1A1E3A] mt-1">{product.name}</p>
-            </div>
-          )}
-        </ProductLink>
+        {/* Dots Indicator */}
+        {hasMultipleImages && (
+          <div className="absolute bottom-2.5 inset-x-0 z-20 flex justify-center items-center gap-1 pointer-events-none">
+            {productImages.map((_, i) => (
+              <span
+                key={i}
+                className={`h-1 rounded-full transition-all ${
+                  i === activeSlide ? 'w-2.5 bg-white shadow-xs' : 'w-1 bg-white/60'
+                }`}
+              />
+            ))}
+          </div>
+        )}
       </div>
 
       {/* Product Details Section */}
@@ -171,7 +242,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
                 key={s.size}
                 className="text-[11px] font-sans font-semibold text-[#1A1E3A]/80 bg-[#FBF8F4] border border-[#EADFD6] px-2 py-0.5 rounded-full transition-colors duration-200"
               >
-                {formatSizeLabel(s.size)}
+                {formatSizeLabel(s.size, (product as any).gender === 'kids' || (product as any).target === 'kids')}
               </span>
             ))}
             {availableSizes.length > 3 && (
@@ -203,6 +274,8 @@ export const ProductCard: React.FC<ProductCardProps> = ({
       </div>
     </div>
   );
-};
+});
+
+ProductCard.displayName = 'ProductCard';
 
 export default ProductCard;

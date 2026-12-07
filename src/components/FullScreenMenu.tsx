@@ -29,6 +29,18 @@ import {
   getCategoryHref,
   CategoryItem,
 } from '@/data/categoryTaxonomy';
+import { resolveCanonicalCategorySlug } from '@/lib/categoryHref';
+
+interface LiveMenuCategory {
+  id: string;
+  slug: string;
+  name: string;
+  group: 'women' | 'kids';
+  count: number;
+  href: string;
+}
+
+type MenuCategoryItem = CategoryItem & { href?: string; count?: number };
 
 interface FullScreenMenuProps {
   isOpen: boolean;
@@ -41,7 +53,7 @@ interface SubCategoryMeta {
   title: string;
   subtitle: string;
   image: string;
-  categories: CategoryItem[];
+  categories: MenuCategoryItem[];
 }
 
 const silkEase = [0.16, 1, 0.3, 1] as const;
@@ -150,6 +162,23 @@ export const FullScreenMenu: React.FC<FullScreenMenuProps> = ({ isOpen, onClose 
   const [activeSubCategory, setActiveSubCategory] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [isSearchFocused, setIsSearchFocused] = useState(false);
+  const [liveMenu, setLiveMenu] = useState<{ women: LiveMenuCategory[]; kids: LiveMenuCategory[] } | null>(null);
+
+  useEffect(() => {
+    if (!isOpen || liveMenu) return;
+    let cancelled = false;
+    fetch('/api/categories/menu')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!cancelled && data && Array.isArray(data.women) && Array.isArray(data.kids)) {
+          setLiveMenu(data);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [isOpen, liveMenu]);
 
   // Handle Menu Close
   const handleCloseMenu = () => {
@@ -171,68 +200,138 @@ export const FullScreenMenu: React.FC<FullScreenMenuProps> = ({ isOpen, onClose 
     return () => window.removeEventListener('open-category-menu', handleOpenCategory);
   }, []);
 
+  // Build live-filtered sub-groups for a gender (only categories with >= 1 in-stock product)
+  const buildLiveSubCategories = (
+    group: 'women' | 'kids',
+    groups: Array<{ id: string; title: string; subtitle: string; image: string; ids: string[] }>,
+    staticList: CategoryItem[]
+  ): SubCategoryMeta[] => {
+    if (!liveMenu) {
+      return groups.map((g) => ({
+        id: g.id,
+        title: g.title,
+        subtitle: g.subtitle,
+        image: g.image,
+        categories: staticList.filter((c) => g.ids.includes(c.id)),
+      }));
+    }
+
+    const liveItems = liveMenu[group];
+    const liveMap = new Map<string, LiveMenuCategory>();
+    liveItems.forEach((item) => liveMap.set(item.slug.toLowerCase(), item));
+
+    const matchedSlugs = new Set<string>();
+    const result: SubCategoryMeta[] = groups
+      .map((g) => {
+        const cats: MenuCategoryItem[] = [];
+        for (const id of g.ids) {
+          const staticCat = staticList.find((c) => c.id === id);
+          if (!staticCat) continue;
+          const canon = resolveCanonicalCategorySlug(staticCat.slug, group).toLowerCase();
+          const liveMatch = liveMap.get(staticCat.slug.toLowerCase()) || liveMap.get(canon);
+          if (liveMatch && !cats.some((x) => x.slug === liveMatch.slug)) {
+            matchedSlugs.add(liveMatch.slug.toLowerCase());
+            cats.push({
+              ...staticCat,
+              id: liveMatch.slug,
+              slug: liveMatch.slug,
+              name: liveMatch.name,
+              count: liveMatch.count,
+              href: liveMatch.href,
+            });
+          }
+        }
+        return {
+          id: g.id,
+          title: g.title,
+          subtitle: g.subtitle,
+          image: g.image,
+          categories: cats,
+        };
+      })
+      .filter((g) => g.categories.length > 0);
+
+    // Ensure any in-stock DB category not in static groups still appears in the first group
+    const unmapped = liveItems.filter((item) => !matchedSlugs.has(item.slug.toLowerCase()));
+    if (unmapped.length > 0 && result.length > 0) {
+      unmapped.forEach((item) => {
+        result[0].categories.push({
+          id: item.slug,
+          slug: item.slug,
+          name: item.name,
+          group,
+          image: null,
+          featured: false,
+          count: item.count,
+          href: item.href,
+        });
+      });
+    }
+
+    return result;
+  };
+
   // Categorize Women's Sub-Groups
   const womenSubCategories: SubCategoryMeta[] = useMemo(() => {
-    return [
-      {
-        id: 'ethnic-wear',
-        title: 'Ethnic Wear',
-        subtitle: 'Anarkalis, Sarees & Suit Sets',
-        image: 'https://images.unsplash.com/photo-1610030469983-98e550d6193c?auto=format&fit=crop&q=80&w=600',
-        categories: WOMEN_CATEGORIES.filter((c) =>
-          [
+    return buildLiveSubCategories(
+      'women',
+      [
+        {
+          id: 'ethnic-wear',
+          title: 'Ethnic Wear',
+          subtitle: 'Kurta Sets, Sarees & Suit Sets',
+          image: 'https://images.unsplash.com/photo-1610030469983-98e550d6193c?auto=format&fit=crop&q=80&w=600',
+          ids: [
             'all-kurta-sets',
             'anarkali-kurta-suit-sets',
             'straight-cut-kurta-suit-sets',
             'palazzo-kurta-suit-sets',
+            'a-line-kurta',
             'a-line-kurta-sets',
             '2-pc-kurta-set',
             'only-kurta',
+            'single-kurti-top',
             'long-jacket-kurta',
             'lehenga-blouse-or-pattu-pavadai',
-          ].includes(c.id)
-        ),
-      },
-      {
-        id: 'western-wear',
-        title: 'Western Wear',
-        subtitle: 'Co-ords, Skirts & Tops',
-        image: 'https://images.unsplash.com/photo-1515886657613-9f3515b0c78f?auto=format&fit=crop&q=80&w=600',
-        categories: WOMEN_CATEGORIES.filter((c) =>
-          ['co-ord-set', 'skirt-and-top', 'western-short-tops-or-short-kurtis', 'bottom-wear'].includes(c.id)
-        ),
-      },
-      {
-        id: 'party-wear',
-        title: 'Party Wear',
-        image: 'https://images.unsplash.com/photo-1566174053879-31528523f8ae?auto=format&fit=crop&q=80&w=600',
-        subtitle: 'Gowns & Sequin Statement Edits',
-        categories: WOMEN_CATEGORIES.filter((c) =>
-          ['single-pc-long-anarkali', 'lehenga-blouse-or-pattu-pavadai', 'anarkali-kurta-suit-sets', 'co-ord-set'].includes(c.id)
-        ),
-      },
-      {
-        id: 'casual-wear',
-        title: 'Casual Wear',
-        subtitle: 'Daily Kurtis & Tunics',
-        image: 'https://images.unsplash.com/photo-1434389677669-e08b4cac3105?auto=format&fit=crop&q=80&w=600',
-        categories: WOMEN_CATEGORIES.filter((c) =>
-          ['plus-size-kurta-sets', 'plus-size-only-kurta', 'plus-size-short-kurta', 'only-kurta'].includes(c.id)
-        ),
-      },
-    ];
-  }, []);
+          ],
+        },
+        {
+          id: 'western-wear',
+          title: 'Western Wear',
+          subtitle: 'Co-ords, Skirts & Tops',
+          image: 'https://images.unsplash.com/photo-1515886657613-9f3515b0c78f?auto=format&fit=crop&q=80&w=600',
+          ids: ['co-ord-set', 'skirt-and-top', 'western-short-tops-or-short-kurtis', 'bottom-wear'],
+        },
+        {
+          id: 'party-wear',
+          title: 'Party Wear',
+          subtitle: 'Gowns & Sequin Statement Edits',
+          image: 'https://images.unsplash.com/photo-1566174053879-31528523f8ae?auto=format&fit=crop&q=80&w=600',
+          ids: ['single-pc-long-anarkali', 'lehenga-blouse-or-pattu-pavadai', 'anarkali-kurta-suit-sets', 'co-ord-set'],
+        },
+        {
+          id: 'casual-wear',
+          title: 'Casual Wear',
+          subtitle: 'Daily Kurtis & Tunics',
+          image: 'https://images.unsplash.com/photo-1434389677669-e08b4cac3105?auto=format&fit=crop&q=80&w=600',
+          ids: ['plus-size-kurta-sets', 'plus-size-only-kurta', 'plus-size-short-kurta', 'only-kurta'],
+        },
+      ],
+      WOMEN_CATEGORIES
+    );
+  }, [liveMenu]);
 
   // Categorize Kids' Sub-Groups
   const kidsSubCategories: SubCategoryMeta[] = useMemo(() => {
-    return [
-      {
-        id: 'kids-ethnic',
-        title: 'Ethnic Wear',
-        subtitle: 'Pure Silk Pattu Pavadai',
-        image: 'https://images.unsplash.com/photo-1622290291468-a28f7a7dc6a8?auto=format&fit=crop&q=80&w=600',
-        categories: KIDS_CATEGORIES.filter((c) =>
-          [
+    return buildLiveSubCategories(
+      'kids',
+      [
+        {
+          id: 'kids-ethnic',
+          title: 'Ethnic Wear',
+          subtitle: 'Pure Silk Pattu Pavadai',
+          image: 'https://images.unsplash.com/photo-1622290291468-a28f7a7dc6a8?auto=format&fit=crop&q=80&w=600',
+          ids: [
             'kids-lehenga-blouse-or-pattu-pavadai',
             'kids-traditional-gown-1-pc',
             'kids-cotton-lehenga-blouse-or-cotton-pattu-pavadai',
@@ -240,38 +339,34 @@ export const FullScreenMenu: React.FC<FullScreenMenuProps> = ({ isOpen, onClose 
             'children-anarkali-suit',
             'children-kurta-sets',
             'dothi-set',
-          ].includes(c.id)
-        ),
-      },
-      {
-        id: 'kids-western',
-        title: 'Western Wear',
-        subtitle: 'Dresses, Skirts & Tops',
-        image: 'https://images.unsplash.com/photo-1519238263530-99bdd11df2ea?auto=format&fit=crop&q=80&w=600',
-        categories: KIDS_CATEGORIES.filter((c) =>
-          ['children-co-ord-set', 'crop-top-with-palazzo-3-pc-set', 'bodycon-dresses-for-kids', 'denim-dresses-for-kids', 'kids-western-skirt-and-top'].includes(c.id)
-        ),
-      },
-      {
-        id: 'kids-party',
-        title: 'Party Wear',
-        image: 'https://images.unsplash.com/photo-1503944583220-79d8926ad5e2?auto=format&fit=crop&q=80&w=600',
-        subtitle: 'Birthday Frocks & Gowns',
-        categories: KIDS_CATEGORIES.filter((c) =>
-          ['party-wear-frocks', 'party-wear-gowns', 'traditional-frocks', 'kids-sharara-set', 'ghagra-choli'].includes(c.id)
-        ),
-      },
-      {
-        id: 'kids-casual',
-        title: 'Casual Wear',
-        subtitle: 'Daily Cotton Frocks & Leggings',
-        image: 'https://images.unsplash.com/photo-1514090458221-65bb69cf63e6?auto=format&fit=crop&q=80&w=600',
-        categories: KIDS_CATEGORIES.filter((c) =>
-          ['children-only-kurta', 'children-leggings', 'cotton-frocks-or-daily-wear-frocks', 'casual-frocks', 'casual-palazzo-set'].includes(c.id)
-        ),
-      },
-    ];
-  }, []);
+            'children-saree',
+          ],
+        },
+        {
+          id: 'kids-western',
+          title: 'Western Wear',
+          subtitle: 'Dresses, Skirts & Tops',
+          image: 'https://images.unsplash.com/photo-1519238263530-99bdd11df2ea?auto=format&fit=crop&q=80&w=600',
+          ids: ['children-co-ord-set', 'crop-top-with-palazzo-3-pc-set', 'bodycon-dresses-for-kids', 'denim-dresses-for-kids', 'kids-western-skirt-and-top'],
+        },
+        {
+          id: 'kids-party',
+          title: 'Party Wear',
+          subtitle: 'Birthday Frocks & Gowns',
+          image: 'https://images.unsplash.com/photo-1503944583220-79d8926ad5e2?auto=format&fit=crop&q=80&w=600',
+          ids: ['party-wear-frocks', 'party-wear-gowns', 'traditional-frocks', 'kids-sharara-set', 'ghagra-choli'],
+        },
+        {
+          id: 'kids-casual',
+          title: 'Casual Wear',
+          subtitle: 'Daily Cotton Frocks & Leggings',
+          image: 'https://images.unsplash.com/photo-1514090458221-65bb69cf63e6?auto=format&fit=crop&q=80&w=600',
+          ids: ['children-only-kurta', 'children-leggings', 'cotton-frocks-or-daily-wear-frocks', 'casual-frocks', 'casual-palazzo-set'],
+        },
+      ],
+      KIDS_CATEGORIES
+    );
+  }, [liveMenu]);
 
   const activeSubCategoryList = activeAudience === 'women' ? womenSubCategories : kidsSubCategories;
 
@@ -279,9 +374,12 @@ export const FullScreenMenu: React.FC<FullScreenMenuProps> = ({ isOpen, onClose 
   const searchResults = useMemo(() => {
     if (!searchQuery.trim()) return null;
     const q = searchQuery.toLowerCase();
+    if (liveMenu) {
+      return liveMenu[activeAudience].filter((cat) => cat.name.toLowerCase().includes(q));
+    }
     const all = activeAudience === 'women' ? WOMEN_CATEGORIES : KIDS_CATEGORIES;
     return all.filter((cat) => cat.name.toLowerCase().includes(q) || cat.displayLabel?.toLowerCase().includes(q));
-  }, [searchQuery, activeAudience]);
+  }, [searchQuery, activeAudience, liveMenu]);
 
   return (
     <AnimatePresence>
@@ -414,7 +512,7 @@ export const FullScreenMenu: React.FC<FullScreenMenuProps> = ({ isOpen, onClose 
                         {searchResults.map((cat) => (
                           <Link
                             key={cat.id}
-                            href={getCategoryHref(cat)}
+                            href={(cat as any).href || getCategoryHref(cat as CategoryItem)}
                             onClick={handleCloseMenu}
                             className="flex items-center justify-between p-2 rounded-lg bg-ivory hover:bg-zariGold/10 text-xs font-medium text-inkNavy"
                           >
@@ -470,7 +568,7 @@ export const FullScreenMenu: React.FC<FullScreenMenuProps> = ({ isOpen, onClose 
                             WOMEN
                           </h3>
                           <span className="text-[10.5px] font-serif italic text-amber-200 block">
-                            {WOMEN_CATEGORIES.length} Curated Categories
+                            {liveMenu ? liveMenu.women.length : WOMEN_CATEGORIES.length} Curated Categories
                           </span>
                         </div>
                       </div>
@@ -506,7 +604,7 @@ export const FullScreenMenu: React.FC<FullScreenMenuProps> = ({ isOpen, onClose 
                             KIDS
                           </h3>
                           <span className="text-[10.5px] font-serif italic text-amber-200 block">
-                            {KIDS_CATEGORIES.length} Curated Categories
+                            {liveMenu ? liveMenu.kids.length : KIDS_CATEGORIES.length} Curated Categories
                           </span>
                         </div>
                       </div>
@@ -583,7 +681,7 @@ export const FullScreenMenu: React.FC<FullScreenMenuProps> = ({ isOpen, onClose 
                                     {sub.categories.map((cat) => (
                                       <Link
                                         key={cat.id}
-                                        href={getCategoryHref(cat)}
+                                        href={cat.href || getCategoryHref(cat)}
                                         onClick={handleCloseMenu}
                                         className="flex items-center justify-between p-1.5 rounded-lg text-xs font-sans font-medium text-inkNavy hover:bg-zariGold/15 hover:text-zariGold transition-colors"
                                       >

@@ -303,11 +303,11 @@ export const ProductInfo: React.FC<ProductInfoProps> = ({
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
             <h3 className="font-serif font-semibold text-[18px] text-[var(--ink)]">
-              Select size
+              {isKids ? 'Age (years)' : 'Select size'}
             </h3>
             {selectedSize ? (
               <span className="text-sm font-semibold text-[var(--ink)]">
-                : {formatSizeLabel(selectedSize)}
+                : {formatSizeLabel(selectedSize, isKids)}
               </span>
             ) : (
               <span className="text-xs font-semibold text-[var(--cta)]">
@@ -338,7 +338,7 @@ export const ProductInfo: React.FC<ProductInfoProps> = ({
           {product.sizes.map((s) => {
             const isSelected = selectedSize === s.size;
             const inStock = s.inStock !== false;
-            const sizeNum = formatSizeLabel(s.size);
+            const sizeNum = formatSizeLabel(s.size, isKids);
             const subtitle = isKids
               ? getSizeAgeSubtitle(s.size, true)
               : getWomenSizeSubtitle(s.size);
@@ -353,7 +353,7 @@ export const ProductInfo: React.FC<ProductInfoProps> = ({
                   onSizeChange(s.size);
                   setSizeError(false);
                 }}
-                className={`relative h-[64px] rounded-[14px] p-1.5 flex flex-col items-center justify-center transition-all cursor-pointer select-none ${
+                className={`relative ${isKids ? 'h-[72px]' : 'h-[64px]'} rounded-[14px] p-1.5 flex flex-col items-center justify-center transition-all cursor-pointer select-none ${
                   !inStock
                     ? 'bg-gray-50 text-gray-400 border border-gray-200 opacity-60 cursor-not-allowed overflow-hidden'
                     : isSelected

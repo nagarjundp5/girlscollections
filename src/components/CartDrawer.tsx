@@ -353,7 +353,7 @@ export const CartDrawer: React.FC = () => {
                                   </div>
                                   <div className="text-[11px] text-[#1C1417]/65 space-x-1.5 mt-0.5 font-sans">
                                     <span>
-                                      Size: <strong className="text-[#1C1417] font-semibold">{formatSizeLabel(item.selectedSize)}</strong>
+                                      {(item as any).gender === 'kids' || item.product?.target === 'kids' || (item.product as any)?.gender === 'kids' ? 'Age' : 'Size'}: <strong className="text-[#1C1417] font-semibold">{formatSizeLabel(item.selectedSize, (item as any).gender === 'kids' || item.product?.target === 'kids' || (item.product as any)?.gender === 'kids' || /^k\d+$/i.test(item.selectedSize))}</strong>
                                     </span>
                                     {item.selectedColor && (
                                       <>

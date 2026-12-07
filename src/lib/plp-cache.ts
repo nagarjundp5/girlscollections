@@ -188,9 +188,11 @@ export async function executeNeonPlpQuery(params: NormalizedPlpParams): Promise<
       const subcat = (p.subcategory || '').toLowerCase();
       const matches = params.categories.some((rawC) => {
         const c = rawC.toLowerCase();
-        if (cat.includes(c) || subcat.includes(c) || c.includes(cat)) return true;
+        if (cat === c || subcat === c) return true;
         const canon = resolveCanonicalCategorySlug(c, params.target);
-        if (cat.includes(canon) || subcat.includes(canon) || canon.includes(cat)) return true;
+        if (cat === canon || subcat === canon) return true;
+        if (cat && (cat.includes(c) || c.includes(cat) || cat.includes(canon) || canon.includes(cat))) return true;
+        if (subcat && (subcat.includes(c) || subcat.includes(canon))) return true;
         if ((c.includes('bodycon') || canon.includes('bodycon')) && (cat.includes('bodycon') || subcat.includes('bodycon'))) return true;
         if ((c.includes('skirt') || canon.includes('skirt')) && (cat.includes('skirt') || subcat.includes('skirt'))) return true;
         return false;

@@ -1,5 +1,6 @@
-import React from 'react';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+'use client';
+
+import React, { useRef } from 'react';
 import { Product } from '@/data/shopData';
 import { formatCardSize, FormattedCardSize } from '@/lib/size-display';
 import { WishlistHeartIsland } from './WishlistHeartIsland';
@@ -13,12 +14,14 @@ interface ProductCardProps {
   priority?: boolean;
 }
 
-export const ProductCard: React.FC<ProductCardProps> = ({
+export const ProductCard: React.FC<ProductCardProps> = React.memo(({
   product,
   index,
   priority = false,
 }) => {
   const isEager = priority || index < 8;
+  const touchStartRef = useRef<{ x: number; y: number } | null>(null);
+  const didSwipeRef = useRef(false);
 
   // Process images: up to 5 images for the mini carousel
   const productImages = (Array.isArray(product.images) && product.images.length > 0
@@ -63,6 +66,25 @@ export const ProductCard: React.FC<ProductCardProps> = ({
           /* CSS Scroll-Snap Mini Carousel */
           <div
             data-carousel-container
+            onTouchStart={(e) => {
+              const t = e.touches[0];
+              touchStartRef.current = { x: t.clientX, y: t.clientY };
+              didSwipeRef.current = false;
+            }}
+            onTouchMove={(e) => {
+              if (!touchStartRef.current) return;
+              const t = e.touches[0];
+              if (Math.abs(t.clientX - touchStartRef.current.x) > 8) {
+                didSwipeRef.current = true;
+              }
+            }}
+            onClickCapture={(e) => {
+              if (didSwipeRef.current) {
+                e.preventDefault();
+                e.stopPropagation();
+                didSwipeRef.current = false;
+              }
+            }}
             className="w-full h-full flex overflow-x-auto snap-x snap-mandatory no-scrollbar select-none"
             style={{
               scrollSnapType: 'x mandatory',
@@ -112,44 +134,22 @@ export const ProductCard: React.FC<ProductCardProps> = ({
           </div>
         )}
 
-        {/* Carousel Prev & Next Buttons (Round 32px mobile / 36px desktop with 44px touch area) */}
+        {/* Dots Indicator Above the Size Row (no slide arrows) */}
         {hasMultipleImages && (
-          <>
-            <button
-              type="button"
-              data-carousel-action="prev"
-              aria-label="Previous image"
-              style={{ display: 'none' }}
-              className="absolute left-2 top-1/2 -translate-y-1/2 z-20 w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-white/85 hover:bg-white text-[#1C1417] border border-[#EFE7E2] shadow-sm items-center justify-center transition-all opacity-100 sm:opacity-0 sm:group-hover:opacity-100 focus:opacity-100 cursor-pointer after:absolute after:-inset-1.5"
-            >
-              <ChevronLeft className="w-4 h-4 text-[#1C1417]" />
-            </button>
-
-            <button
-              type="button"
-              data-carousel-action="next"
-              aria-label="Next image"
-              className="absolute right-2 top-1/2 -translate-y-1/2 z-20 w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-white/85 hover:bg-white text-[#1C1417] border border-[#EFE7E2] shadow-sm flex items-center justify-center transition-all opacity-100 sm:opacity-0 sm:group-hover:opacity-100 focus:opacity-100 cursor-pointer after:absolute after:-inset-1.5"
-            >
-              <ChevronRight className="w-4 h-4 text-[#1C1417]" />
-            </button>
-
-            {/* Dots Indicator Above the Size Row */}
-            <div
-              data-carousel-dots
-              className="absolute bottom-9 inset-x-0 z-20 flex justify-center items-center gap-1 pointer-events-none"
-            >
-              {productImages.map((_, i) => (
-                <span
-                  key={i}
-                  data-dot-index={i}
-                  className={`h-1 rounded-full transition-all ${
-                    i === 0 ? 'w-2.5 bg-white shadow-xs' : 'w-1 bg-white/60'
-                  }`}
-                />
-              ))}
-            </div>
-          </>
+          <div
+            data-carousel-dots
+            className="absolute bottom-9 inset-x-0 z-20 flex justify-center items-center gap-1 pointer-events-none"
+          >
+            {productImages.map((_, i) => (
+              <span
+                key={i}
+                data-dot-index={i}
+                className={`h-1 rounded-full transition-all ${
+                  i === 0 ? 'w-2.5 bg-white shadow-xs' : 'w-1 bg-white/60'
+                }`}
+              />
+            ))}
+          </div>
         )}
 
         {/* Top-Left: "New In" Tag (black background, white text 11px/500, square corners, fully visible) */}
@@ -199,4 +199,6 @@ export const ProductCard: React.FC<ProductCardProps> = ({
       </ProductLink>
     </div>
   );
-};
+});
+
+ProductCard.displayName = 'ProductCard';

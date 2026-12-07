@@ -4,9 +4,23 @@
  * while preserving standard text labels like S, M, XL, Free Size, 36, etc.
  * The underlying value sent to the cart, API, database and order stays the original raw string.
  */
-export function formatSizeLabel(raw: string | undefined | null): string {
+export function isKidsGender(gender?: string | null): boolean {
+  return (gender || '').trim().toLowerCase() === 'kids';
+}
+
+export function formatSizeLabel(raw: string | undefined | null, isKids: boolean = false): string {
   if (!raw) return '';
   const trimmed = String(raw).trim();
+
+  if (isKids) {
+    let cleaned = trimmed.replace(/^k-?\s*/i, '');
+    cleaned = cleaned.replace(/\s*(years?|yrs?|y)$/i, '').trim();
+    if (/\d/.test(cleaned)) {
+      return `${cleaned}Y`;
+    }
+    return cleaned || trimmed;
+  }
+
   // Strip leading alphabetic prefix if directly preceding digits (e.g., k16, k-16, K22)
   if (/^[a-zA-Z]+-?\d+$/.test(trimmed)) {
     return trimmed.replace(/^[a-zA-Z]+-?/, '');

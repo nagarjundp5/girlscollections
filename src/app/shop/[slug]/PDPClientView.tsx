@@ -4,9 +4,13 @@ import React, { useState, useMemo } from 'react';
 import Link from 'next/link';
 import { ChevronRight } from 'lucide-react';
 import { Product } from '@/data/shopData';
+import dynamic from 'next/dynamic';
 import { ProductGallery } from '@/components/pdp/ProductGallery';
 import { ProductInfo } from '@/components/pdp/ProductInfo';
-import { StickyAddToCartBar } from '@/components/pdp/StickyAddToCartBar';
+const StickyAddToCartBar = dynamic(
+  () => import('@/components/pdp/StickyAddToCartBar').then((m) => m.StickyAddToCartBar),
+  { ssr: false }
+);
 import { ProductCard } from '@/components/ProductCard';
 import { useShop } from '@/context/ShopContext';
 import { ButterflyMotif } from '@/components/ui/Motifs';
@@ -100,13 +104,10 @@ export function PDPClientView({ product, relatedProducts }: PDPClientViewProps) 
     const el = document.getElementById('pdp-size-section');
     if (el) {
       el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      const sizeHeader = el.querySelector('h3');
-      if (sizeHeader) {
-        el.classList.add('ring-2', 'ring-[var(--cta)]');
-        setTimeout(() => el.classList.remove('ring-2', 'ring-[var(--cta)]'), 1200);
-      }
+      el.classList.add('ring-2', 'ring-[#B76E79]', 'animate-pulse');
+      setTimeout(() => el.classList.remove('ring-2', 'ring-[#B76E79]', 'animate-pulse'), 1100);
     }
-    haptic('warn');
+    haptic('tap');
   };
 
   const handleStickyAddToCart = () => {

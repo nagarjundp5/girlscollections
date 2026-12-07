@@ -249,8 +249,20 @@ async function processSingleJob(job: any, workerId: string, correlationId: strin
         items: itemsList.map((i) => ({ name: i.name, quantity: i.quantity, price: i.price, slug: i.slug })),
         subtotal: order.subtotal,
         total: order.total,
-        paymentType: order.payment_type === 'cod' ? 'cod' : 'prepaid',
-        remainingAmount: order.remaining_amount || 0,
+        paymentType:
+          order.payment_mode === 'cod' ||
+          order.payment_type === 'cod' ||
+          order.payment_type === 'cod_with_deposit' ||
+          order.payment_status === 'partially_paid'
+            ? 'cod'
+            : 'prepaid',
+        remainingAmount:
+          order.payment_mode === 'cod' ||
+          order.payment_type === 'cod' ||
+          order.payment_type === 'cod_with_deposit' ||
+          order.payment_status === 'partially_paid'
+            ? Math.max(0, order.total - (order.advance_paid || 20000))
+            : 0,
         shippingProviderPreference: order.courier_provider || undefined,
       },
     };

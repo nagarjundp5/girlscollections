@@ -27,6 +27,7 @@ import { ButterflyMotif } from '@/components/ui/Motifs';
 import { useLocationAutofill } from '@/hooks/useLocationAutofill';
 import { siteConfig } from '@/lib/siteConfig';
 import { getSizeLabel } from '@/data/masterSizes';
+import { formatSizeLabel } from '@/lib/formatSizeLabel';
 import { buildWhatsAppUrl } from '@/config/site';
 
 const CHECKOUT_STORAGE_KEY = 'tgc_checkout_form';
@@ -970,7 +971,7 @@ export default function CheckoutPage() {
                   </div>
                   <div className="flex-1 min-w-0">
                     <p className="text-sm font-medium text-[#1C1417] truncate">{item.name}</p>
-                    <p className="text-xs text-[#6B6F85]">Size: {getSizeLabel(item.size)}</p>
+                    <p className="text-xs text-[#6B6F85]">{item.gender === 'kids' || /^k\d+$/i.test(item.size) ? 'Age' : 'Size'}: {item.gender === 'kids' || /^k\d+$/i.test(item.size) ? formatSizeLabel(item.size, true) : getSizeLabel(item.size)}</p>
                   </div>
                   <span className="text-sm font-semibold text-[#1C1417]">
                     ₹{((item.price * item.quantity) / 100).toLocaleString('en-IN')}
@@ -1701,7 +1702,7 @@ export default function CheckoutPage() {
                       </div>
                       <div className="flex-1 min-w-0">
                         <p className="text-sm font-medium text-[#1C1417] truncate">{item.name}</p>
-                        <p className="text-xs text-[#6B6F85]">Size: {getSizeLabel(item.size)}</p>
+                        <p className="text-xs text-[#6B6F85]">{item.gender === 'kids' || /^k\d+$/i.test(item.size) ? 'Age' : 'Size'}: {item.gender === 'kids' || /^k\d+$/i.test(item.size) ? formatSizeLabel(item.size, true) : getSizeLabel(item.size)}</p>
                       </div>
                       <span className="text-sm font-semibold text-[#1C1417]">
                         ₹{((item.price * item.quantity) / 100).toLocaleString('en-IN')}

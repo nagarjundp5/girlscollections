@@ -35,10 +35,15 @@ export default function StorefrontShell({ children }: { children: React.ReactNod
   const [hideAnnouncement, setHideAnnouncement] = useState(false);
   const [isIdle, setIsIdle] = useState(false);
 
-  // Defer interactive marketing/chat overlays until after page paint & idle
+  // Defer interactive marketing/chat overlays until after page paint & idle (or guest engagement)
   useEffect(() => {
     const timer = setTimeout(() => setIsIdle(true), 2500);
-    return () => clearTimeout(timer);
+    const onEngage = () => setIsIdle(true);
+    window.addEventListener('tgc:guest-engagement', onEngage, { once: true });
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener('tgc:guest-engagement', onEngage);
+    };
   }, []);
 
   // Single passive, rAF-throttled scroll listener to smoothly hide/show announcement bar via translateY

@@ -29,6 +29,8 @@ interface AuthContextType {
   isLoaded: boolean;
   openAuthModal: (mode?: 'phone' | 'google') => void;
   closeAuthModal: () => void;
+  startPhoneOTP: () => void;
+  handleGoogleLogin: () => Promise<void>;
   logout: () => Promise<void>;
   refreshUser: () => Promise<void>;
 }
@@ -390,7 +392,7 @@ export function AuthSessionProvider({ children }: { children: React.ReactNode })
   };
 
   return (
-    <AuthContext.Provider value={{ user: effectiveUser, isSignedIn: (clerkAuthLoaded && clerkIsSignedIn) || !!effectiveUser, isLoaded: isLoaded || clerkAuthLoaded, openAuthModal, closeAuthModal, logout, refreshUser }}>
+    <AuthContext.Provider value={{ user: effectiveUser, isSignedIn: (clerkAuthLoaded && clerkIsSignedIn) || !!effectiveUser, isLoaded: isLoaded || clerkAuthLoaded, openAuthModal, closeAuthModal, startPhoneOTP, handleGoogleLogin, logout, refreshUser }}>
       {children}
       {mounted && createPortal(
         <AnimatePresence>

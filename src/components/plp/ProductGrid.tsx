@@ -53,48 +53,41 @@ export const ProductGrid: React.FC<ProductGridProps> = ({
     container.scrollTo({ left: targetScroll, behavior: 'smooth' });
   };
 
-  // Delegated Carousel Scroll Listener (updates dots & button visibility)
+  // Delegated Carousel Scroll Listener (rAF-throttled, updates dots)
   useEffect(() => {
     const grid = gridContainerRef.current;
     if (!grid) return;
 
+    let rafId: number | null = null;
     const handleScroll = (e: Event) => {
       const container = e.target as HTMLElement;
       if (!container || !container.hasAttribute('data-carousel-container')) return;
+      if (rafId !== null) return;
 
-      const card = container.closest('[data-product-card]');
-      if (!card) return;
+      rafId = window.requestAnimationFrame(() => {
+        rafId = null;
+        const card = container.closest('[data-product-card]');
+        if (!card) return;
 
-      const width = container.clientWidth;
-      if (width <= 0) return;
+        const width = container.clientWidth;
+        if (width <= 0) return;
 
-      const activeIndex = Math.round(container.scrollLeft / width);
-      const totalSlides = container.children.length;
-
-      // Update dots
-      const dots = card.querySelectorAll('[data-dot-index]');
-      dots.forEach((dot, idx) => {
-        if (idx === activeIndex) {
-          dot.className = 'h-1 rounded-full transition-all w-2.5 bg-white shadow-xs';
-        } else {
-          dot.className = 'h-1 rounded-full transition-all w-1 bg-white/60';
-        }
+        const activeIndex = Math.round(container.scrollLeft / width);
+        const dots = card.querySelectorAll('[data-dot-index]');
+        dots.forEach((dot, idx) => {
+          dot.className =
+            idx === activeIndex
+              ? 'h-1 rounded-full transition-all w-2.5 bg-white shadow-xs'
+              : 'h-1 rounded-full transition-all w-1 bg-white/60';
+        });
       });
-
-      // Update button visibility
-      const prevBtn = card.querySelector('[data-carousel-action="prev"]') as HTMLButtonElement | null;
-      const nextBtn = card.querySelector('[data-carousel-action="next"]') as HTMLButtonElement | null;
-
-      if (prevBtn) {
-        prevBtn.style.display = activeIndex === 0 ? 'none' : 'flex';
-      }
-      if (nextBtn) {
-        nextBtn.style.display = activeIndex >= totalSlides - 1 ? 'none' : 'flex';
-      }
     };
 
     grid.addEventListener('scroll', handleScroll, { capture: true, passive: true });
-    return () => grid.removeEventListener('scroll', handleScroll, { capture: true });
+    return () => {
+      grid.removeEventListener('scroll', handleScroll, { capture: true });
+      if (rafId !== null) window.cancelAnimationFrame(rafId);
+    };
   }, []);
 
   // Prefetch next ~8 images & trigger next-page preload when user scrolls near the bottom

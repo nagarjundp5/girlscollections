@@ -161,16 +161,20 @@ export class ShiprocketAdapter {
       throw new Error(`CRITICAL: remainingAmount is invalid (${payload.remainingAmount}) for COD order ${payload.orderNumber}. Halting to prevent double-charge.`);
     }
 
-    const targetCollectAmount = isCod ? payload.remainingAmount : payload.total;
-    const diffPaise = payload.subtotal - targetCollectAmount;
+    const codRemainingPaise = isCod ? Math.max(0, payload.remainingAmount) : payload.total;
+    const sendAsCod = isCod && codRemainingPaise > 0;
+    const targetCollectAmount = isCod ? codRemainingPaise : payload.total;
+    const itemsSubtotalRupees = Math.round(payload.subtotal / 100);
+    const targetCollectRupees = Math.max(0, Math.round(targetCollectAmount / 100));
+    const diffRupees = itemsSubtotalRupees - targetCollectRupees;
 
     let discountRupees = 0;
     let shippingChargesRupees = 0;
 
-    if (diffPaise > 0) {
-      discountRupees = Math.round(diffPaise / 100);
-    } else if (diffPaise < 0) {
-      shippingChargesRupees = Math.round(Math.abs(diffPaise) / 100);
+    if (diffRupees > 0) {
+      discountRupees = diffRupees;
+    } else if (diffRupees < 0) {
+      shippingChargesRupees = Math.abs(diffRupees);
     }
 
     const shiprocketPayload = {
@@ -194,15 +198,26 @@ export class ShiprocketAdapter {
         units: i.quantity,
         selling_price: Math.round(i.price / 100),
       })),
-      payment_method: isCod ? 'COD' : 'Prepaid',
-      sub_total: Math.round(payload.subtotal / 100),
-      discount: discountRupees,
+      payment_method: sendAsCod ? 'COD' : 'Prepaid',
+      sub_total: itemsSubtotalRupees,
+      total_discount: discountRupees,
       shipping_charges: shippingChargesRupees,
       length: lengthCm,
       breadth: breadthCm,
       height: heightCm,
       weight: weightKg,
     };
+
+    if (process.env.NODE_ENV !== 'production') {
+      console.log('[ShiprocketAdapter] Final order payload:', {
+        order_id: shiprocketPayload.order_id,
+        payment_method: shiprocketPayload.payment_method,
+        sub_total: shiprocketPayload.sub_total,
+        total_discount: shiprocketPayload.total_discount,
+        shipping_charges: shiprocketPayload.shipping_charges,
+        collectable_cod: sendAsCod ? shiprocketPayload.sub_total + shiprocketPayload.shipping_charges - shiprocketPayload.total_discount : 0,
+      });
+    }
 
     // ── Dry Run Handling ──
     if (isDryRun) {

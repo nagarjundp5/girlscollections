@@ -60,10 +60,12 @@ export default function WhatsAppButton() {
 
   if (!mounted || isExcluded) return null;
 
-  const isHidden = isDrawerOpen || isStickyBarOpen;
+  const isHidden = isDrawerOpen;
 
   const isCartPage = pathname === '/cart';
-  const bottomOffsetClass = isCartPage
+  const bottomOffsetClass = isStickyBarOpen
+    ? 'bottom-[calc(84px+env(safe-area-inset-bottom,0px))] md:bottom-6'
+    : isCartPage
     ? 'bottom-[calc(var(--bottomnav-h,76px)+var(--cart-sticky-h,80px)+16px)] md:bottom-6'
     : 'bottom-[calc(76px+env(safe-area-inset-bottom,0px)+14px)] md:bottom-6';
 

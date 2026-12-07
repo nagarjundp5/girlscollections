@@ -253,7 +253,7 @@ export default function CartPage() {
                             {item.name}
                           </h3>
                           <p className="text-xs text-charcoal-muted font-medium mt-1">
-                            Size: <span className="font-bold text-navy">{formatSizeLabel(item.size)}</span>
+                            {item.gender === 'kids' || /^k\d+$/i.test(item.size) ? 'Age' : 'Size'}: <span className="font-bold text-navy">{formatSizeLabel(item.size, item.gender === 'kids' || /^k\d+$/i.test(item.size))}</span>
                           </p>
                           {isLowStock && (
                             <p className="text-xs font-semibold text-[var(--cta)] mt-1">
@@ -339,7 +339,7 @@ export default function CartPage() {
                 href={buildWhatsAppUrl(
                   items.length > 0
                     ? `Hi The Girls Collections! I need help with my cart:\n${items
-                      .map((i) => `• ${i.name} (${formatSizeLabel(i.size)}) x${i.quantity}`)
+                      .map((i) => `• ${i.name} (${formatSizeLabel(i.size, i.gender === 'kids' || /^k\d+$/i.test(i.size))}) x${i.quantity}`)
                       .join('\n')}\nTotal: ₹${Math.round(Math.max(0, subtotal - discountAmount + shippingCharge) / 100).toLocaleString('en-IN')}`
                     : "Hi The Girls Collections! I need help with my shopping bag."
                 )}
