@@ -104,7 +104,7 @@ export const StickyAddToCartBar: React.FC<StickyAddToCartBarProps> = ({
             </div>
             <div className="text-[11px] font-medium text-[#6B6F85] truncate">
               {selectedSize
-                ? `Size: ${formatSizeLabel(selectedSize, isKids)}`
+                ? `${isKids ? 'Age' : 'Size'}: ${formatSizeLabel(selectedSize, isKids)}`
                 : isKids
                 ? 'Pick age'
                 : 'Pick size'}

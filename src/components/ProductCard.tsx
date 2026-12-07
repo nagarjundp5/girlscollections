@@ -236,18 +236,18 @@ export const ProductCard: React.FC<ProductCardProps> = React.memo(({
         
         {/* Uniform Size Chips Row */}
         {availableSizes.length > 0 && (
-          <div className="flex items-center gap-1.5 flex-wrap mb-2">
-            {availableSizes.slice(0, 3).map((s) => (
+          <div className="flex items-center gap-1.5 flex-nowrap overflow-x-auto no-scrollbar mb-2">
+            {availableSizes.slice(0, 4).map((s) => (
               <span
                 key={s.size}
-                className="text-[11px] font-sans font-semibold text-[#1A1E3A]/80 bg-[#FBF8F4] border border-[#EADFD6] px-2 py-0.5 rounded-full transition-colors duration-200"
+                className="text-[11px] font-sans font-semibold text-[#1A1E3A]/80 bg-[#FBF8F4] border border-[#EADFD6] px-2 py-0.5 rounded-full shrink-0 whitespace-nowrap transition-colors duration-200"
               >
                 {formatSizeLabel(s.size, (product as any).gender === 'kids' || (product as any).target === 'kids')}
               </span>
             ))}
-            {availableSizes.length > 3 && (
-              <span className="text-[11px] font-sans text-[#6B6F85] font-semibold">
-                +{availableSizes.length - 3}
+            {availableSizes.length > 4 && (
+              <span className="text-[11px] font-sans text-[#6B6F85] font-semibold shrink-0 whitespace-nowrap">
+                +{availableSizes.length - 4}
               </span>
             )}
           </div>

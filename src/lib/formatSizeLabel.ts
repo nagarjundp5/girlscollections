@@ -8,24 +8,36 @@ export function isKidsGender(gender?: string | null): boolean {
   return (gender || '').trim().toLowerCase() === 'kids';
 }
 
+const KIDS_AGE_MAP: Record<string, string> = {
+  '12': '3-9 mos',
+  '14': '1 yr',
+  '16': '1.5 yrs',
+  '18': '2 yrs',
+  '20': '3 yrs',
+  '22': '4 yrs',
+  '24': '5 yrs',
+  '26': '6 yrs',
+  '28': '7 yrs',
+  '30': '8 yrs',
+  '32': '9 yrs',
+  '34': '10 yrs',
+  '36': '11 yrs',
+  '38': '13-14 yrs',
+  '40': '15-17 yrs',
+};
+
 export function formatSizeLabel(raw: string | undefined | null, isKids: boolean = false): string {
   if (!raw) return '';
   const trimmed = String(raw).trim();
+  const stripped = /^[a-zA-Z]+-?\d+$/.test(trimmed)
+    ? trimmed.replace(/^[a-zA-Z]+-?/, '')
+    : trimmed.replace(/^k-?\s*/i, '');
 
   if (isKids) {
-    let cleaned = trimmed.replace(/^k-?\s*/i, '');
-    cleaned = cleaned.replace(/\s*(years?|yrs?|y)$/i, '').trim();
-    if (/\d/.test(cleaned)) {
-      return `${cleaned}Y`;
-    }
-    return cleaned || trimmed;
+    return KIDS_AGE_MAP[stripped] || KIDS_AGE_MAP[trimmed] || stripped;
   }
 
-  // Strip leading alphabetic prefix if directly preceding digits (e.g., k16, k-16, K22)
-  if (/^[a-zA-Z]+-?\d+$/.test(trimmed)) {
-    return trimmed.replace(/^[a-zA-Z]+-?/, '');
-  }
-  return trimmed;
+  return stripped;
 }
 
 /**

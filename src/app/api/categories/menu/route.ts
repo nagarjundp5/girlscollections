@@ -5,7 +5,7 @@ import { redis } from '@/lib/redis';
 
 export const revalidate = 300;
 
-const MENU_CACHE_KEY = 'cache:categories:menu:v1';
+const MENU_CACHE_KEY = 'cache:categories:menu:v2';
 const MENU_CACHE_TTL = 300; // 5 minutes
 
 export interface LiveMenuCategory {
@@ -74,7 +74,7 @@ export async function GET() {
           name: meta?.name || formatSlugTitle(slug),
           group: g,
           count,
-          href: `/shop?category=${encodeURIComponent(slug)}&target=${g}`,
+          href: `/shop?category=${encodeURIComponent(slug)}`,
         });
       });
       return list.sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));

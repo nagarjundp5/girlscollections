@@ -19,16 +19,16 @@ export const SizeBoxesIsland: React.FC<SizeBoxesIslandProps> = ({ slug, sizes })
   return (
     <div
       onClick={(e) => e.stopPropagation()}
-      className="w-full flex items-center justify-start gap-1 sm:gap-1.5 px-2 py-1.5 bg-white/90 backdrop-blur-xs border-t border-black/5"
+      className="w-full flex items-center justify-start px-2 py-1.5 bg-white/95 border-t border-black/5"
     >
-      <div className="flex items-center gap-1 sm:gap-1.5 flex-nowrap overflow-hidden">
+      <div className="flex items-center gap-1 sm:gap-1.5 flex-nowrap overflow-x-auto no-scrollbar w-full">
         {visibleSizes.map((s, idx) => {
           if (!s.inStock) {
             return (
               <div
                 key={idx}
                 title={`${s.label} (Sold Out)`}
-                className="relative w-7 h-7 min-w-[28px] min-h-[28px] border border-neutral-300 bg-neutral-100/80 text-neutral-400 text-[11px] font-sans font-medium flex items-center justify-center select-none cursor-not-allowed overflow-hidden"
+                className="relative h-7 min-w-[28px] px-1.5 shrink-0 whitespace-nowrap border border-neutral-300 bg-neutral-100/80 text-neutral-400 text-[10.5px] font-sans font-medium flex items-center justify-center select-none cursor-not-allowed overflow-hidden"
               >
                 <span>{s.label}</span>
                 {/* Diagonal line strike */}
@@ -44,7 +44,7 @@ export const SizeBoxesIsland: React.FC<SizeBoxesIslandProps> = ({ slug, sizes })
               prefetch={false}
               onClick={(e) => e.stopPropagation()}
               title={`Select ${s.label}`}
-              className="w-7 h-7 min-w-[28px] min-h-[28px] border border-neutral-300 bg-white hover:bg-[#1C1417] hover:border-[#1C1417] text-[#1C1417] hover:text-white text-[11px] font-sans font-medium flex items-center justify-center transition-colors select-none cursor-pointer"
+              className="h-7 min-w-[28px] px-1.5 shrink-0 whitespace-nowrap border border-neutral-300 bg-white hover:bg-[#1C1417] hover:border-[#1C1417] text-[#1C1417] hover:text-white text-[10.5px] font-sans font-medium flex items-center justify-center transition-colors select-none cursor-pointer"
             >
               {s.label}
             </Link>
@@ -52,7 +52,7 @@ export const SizeBoxesIsland: React.FC<SizeBoxesIslandProps> = ({ slug, sizes })
         })}
 
         {remainingCount > 0 && (
-          <span className="text-[10px] text-neutral-500 font-sans font-medium pl-0.5">
+          <span className="text-[10px] text-neutral-500 font-sans font-medium pl-0.5 shrink-0 whitespace-nowrap">
             +{remainingCount}
           </span>
         )}

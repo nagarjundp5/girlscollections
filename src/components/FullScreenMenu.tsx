@@ -207,13 +207,7 @@ export const FullScreenMenu: React.FC<FullScreenMenuProps> = ({ isOpen, onClose 
     staticList: CategoryItem[]
   ): SubCategoryMeta[] => {
     if (!liveMenu) {
-      return groups.map((g) => ({
-        id: g.id,
-        title: g.title,
-        subtitle: g.subtitle,
-        image: g.image,
-        categories: staticList.filter((c) => g.ids.includes(c.id)),
-      }));
+      return [];
     }
 
     const liveItems = liveMenu[group];
@@ -237,7 +231,7 @@ export const FullScreenMenu: React.FC<FullScreenMenuProps> = ({ isOpen, onClose 
               slug: liveMatch.slug,
               name: liveMatch.name,
               count: liveMatch.count,
-              href: liveMatch.href,
+              href: `/shop?category=${encodeURIComponent(liveMatch.slug)}`,
             });
           }
         }
@@ -251,21 +245,32 @@ export const FullScreenMenu: React.FC<FullScreenMenuProps> = ({ isOpen, onClose 
       })
       .filter((g) => g.categories.length > 0);
 
-    // Ensure any in-stock DB category not in static groups still appears in the first group
+    // Ensure EVERY in-stock DB category appears under the right tab even if not in static groups
     const unmapped = liveItems.filter((item) => !matchedSlugs.has(item.slug.toLowerCase()));
-    if (unmapped.length > 0 && result.length > 0) {
-      unmapped.forEach((item) => {
-        result[0].categories.push({
-          id: item.slug,
-          slug: item.slug,
-          name: item.name,
-          group,
-          image: null,
-          featured: false,
-          count: item.count,
-          href: item.href,
+    if (unmapped.length > 0) {
+      if (result.length === 0 && groups.length > 0) {
+        result.push({
+          id: groups[0].id,
+          title: groups[0].title,
+          subtitle: groups[0].subtitle,
+          image: groups[0].image,
+          categories: [],
         });
-      });
+      }
+      if (result.length > 0) {
+        unmapped.forEach((item) => {
+          result[0].categories.push({
+            id: item.slug,
+            slug: item.slug,
+            name: item.name,
+            group,
+            image: null,
+            featured: false,
+            count: item.count,
+            href: `/shop?category=${encodeURIComponent(item.slug)}`,
+          });
+        });
+      }
     }
 
     return result;
@@ -283,7 +288,6 @@ export const FullScreenMenu: React.FC<FullScreenMenuProps> = ({ isOpen, onClose 
           image: 'https://images.unsplash.com/photo-1610030469983-98e550d6193c?auto=format&fit=crop&q=80&w=600',
           ids: [
             'all-kurta-sets',
-            'anarkali-kurta-suit-sets',
             'straight-cut-kurta-suit-sets',
             'palazzo-kurta-suit-sets',
             'a-line-kurta',
@@ -307,7 +311,7 @@ export const FullScreenMenu: React.FC<FullScreenMenuProps> = ({ isOpen, onClose 
           title: 'Party Wear',
           subtitle: 'Gowns & Sequin Statement Edits',
           image: 'https://images.unsplash.com/photo-1566174053879-31528523f8ae?auto=format&fit=crop&q=80&w=600',
-          ids: ['single-pc-long-anarkali', 'lehenga-blouse-or-pattu-pavadai', 'anarkali-kurta-suit-sets', 'co-ord-set'],
+          ids: ['single-pc-long-anarkali', 'lehenga-blouse-or-pattu-pavadai', 'co-ord-set'],
         },
         {
           id: 'casual-wear',
@@ -372,13 +376,9 @@ export const FullScreenMenu: React.FC<FullScreenMenuProps> = ({ isOpen, onClose 
 
   // Filtered Categories based on Search Query
   const searchResults = useMemo(() => {
-    if (!searchQuery.trim()) return null;
+    if (!searchQuery.trim() || !liveMenu) return null;
     const q = searchQuery.toLowerCase();
-    if (liveMenu) {
-      return liveMenu[activeAudience].filter((cat) => cat.name.toLowerCase().includes(q));
-    }
-    const all = activeAudience === 'women' ? WOMEN_CATEGORIES : KIDS_CATEGORIES;
-    return all.filter((cat) => cat.name.toLowerCase().includes(q) || cat.displayLabel?.toLowerCase().includes(q));
+    return liveMenu[activeAudience].filter((cat) => cat.name.toLowerCase().includes(q));
   }, [searchQuery, activeAudience, liveMenu]);
 
   return (
@@ -512,7 +512,7 @@ export const FullScreenMenu: React.FC<FullScreenMenuProps> = ({ isOpen, onClose 
                         {searchResults.map((cat) => (
                           <Link
                             key={cat.id}
-                            href={(cat as any).href || getCategoryHref(cat as CategoryItem)}
+                            href={cat.href}
                             onClick={handleCloseMenu}
                             className="flex items-center justify-between p-2 rounded-lg bg-ivory hover:bg-zariGold/10 text-xs font-medium text-inkNavy"
                           >

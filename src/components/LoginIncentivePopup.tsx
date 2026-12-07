@@ -21,8 +21,6 @@ export default function LoginIncentivePopup() {
   const [envelopeOpen, setEnvelopeOpen] = useState(false);
   const [mounted, setMounted] = useState(false);
   const [imgError, setImgError] = useState(false);
-  const [phoneNum, setPhoneNum] = useState('');
-  const [phoneError, setPhoneError] = useState('');
   const [reducedMotion, setReducedMotion] = useState(false);
 
   const shownRef = useRef(false);
@@ -127,14 +125,7 @@ export default function LoginIncentivePopup() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [isOpen, handleDismiss]);
 
-  const handlePhoneSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    const cleaned = phoneNum.replace(/\D/g, '');
-    if (cleaned.length !== 10) {
-      setPhoneError('Enter a valid 10-digit mobile number');
-      return;
-    }
-    setPhoneError('');
+  const handleUnlockClick = () => {
     handleDismiss();
     startPhoneOTP();
   };
@@ -255,38 +246,27 @@ export default function LoginIncentivePopup() {
             </p>
           </div>
 
-          {/* Phone OTP Form */}
-          <form onSubmit={handlePhoneSubmit} className="space-y-2.5 text-left">
-            <div className="flex items-center bg-white border border-[#DEC9BA] focus-within:border-[#B76E79] rounded-xl overflow-hidden shadow-xs transition-colors">
-              <span className="px-3.5 py-3 text-sm font-semibold text-[#1B2A4A] bg-[#F5ECE4] border-r border-[#DEC9BA] select-none">
-                +91
-              </span>
-              <input
-                type="tel"
-                inputMode="numeric"
-                autoComplete="tel-national"
-                maxLength={10}
-                value={phoneNum}
-                onChange={(e) => {
-                  setPhoneNum(e.target.value.replace(/\D/g, ''));
-                  if (phoneError) setPhoneError('');
-                }}
-                placeholder="Enter 10-digit mobile number"
-                className="w-full bg-transparent px-3 py-3 text-sm text-[#1B2A4A] placeholder-[#8C96A6] focus:outline-none"
-                aria-label="10-digit mobile number"
-              />
-            </div>
-            {phoneError && (
-              <p className="text-[11px] text-[#B76E79] font-medium px-1">{phoneError}</p>
-            )}
-
+          {/* Primary CTA: Full-width rose gradient button -> straight to phone.email OTP */}
+          <div className="space-y-2.5">
             <button
-              type="submit"
-              className="w-full py-3.5 rounded-xl bg-[#B76E79] hover:bg-[#A35D68] active:scale-[0.99] text-white font-semibold text-sm tracking-wide shadow-sm transition-transform cursor-pointer"
+              type="button"
+              onClick={handleUnlockClick}
+              className="relative w-full py-3.5 px-5 rounded-xl bg-gradient-to-r from-[#C86D7C] via-[#B76E79] to-[#D48590] text-white font-semibold text-sm tracking-wide shadow-[0_6px_20px_rgba(183,110,121,0.35)] active:scale-[0.98] transition-transform cursor-pointer flex items-center justify-center gap-2 overflow-hidden"
             >
-              Unlock my 10%
+              {!reducedMotion && (
+                <span
+                  aria-hidden="true"
+                  className="absolute inset-0 bg-white/15 animate-pulse pointer-events-none"
+                />
+              )}
+              <span aria-hidden="true" className="relative text-base leading-none">🎁</span>
+              <span className="relative">Unlock my 10% gift</span>
             </button>
-          </form>
+
+            <p className="text-xs font-medium text-[#1B2A4A]/80">
+              Dress the whole family in festive style, now 10% less ✨
+            </p>
+          </div>
 
           {/* Secondary Google Link */}
           <div className="pt-0.5 flex flex-col items-center gap-2">

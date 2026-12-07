@@ -340,7 +340,7 @@ export const ProductInfo: React.FC<ProductInfoProps> = ({
             const inStock = s.inStock !== false;
             const sizeNum = formatSizeLabel(s.size, isKids);
             const subtitle = isKids
-              ? getSizeAgeSubtitle(s.size, true)
+              ? null
               : getWomenSizeSubtitle(s.size);
 
             return (
@@ -353,7 +353,7 @@ export const ProductInfo: React.FC<ProductInfoProps> = ({
                   onSizeChange(s.size);
                   setSizeError(false);
                 }}
-                className={`relative ${isKids ? 'h-[72px]' : 'h-[64px]'} rounded-[14px] p-1.5 flex flex-col items-center justify-center transition-all cursor-pointer select-none ${
+                className={`relative ${isKids ? 'h-[64px] px-2' : 'h-[64px]'} rounded-[14px] p-1.5 flex flex-col items-center justify-center transition-all cursor-pointer select-none ${
                   !inStock
                     ? 'bg-gray-50 text-gray-400 border border-gray-200 opacity-60 cursor-not-allowed overflow-hidden'
                     : isSelected
@@ -379,8 +379,8 @@ export const ProductInfo: React.FC<ProductInfoProps> = ({
                   </span>
                 )}
 
-                {/* Large Size Number (20px, 700) */}
-                <span className="text-[20px] font-bold leading-tight tabular-nums">
+                {/* Large Size Number or Kids Age */}
+                <span className={`${isKids ? 'text-[14px] sm:text-[15px]' : 'text-[20px]'} font-bold leading-tight tabular-nums text-center`}>
                   {sizeNum}
                 </span>
 
