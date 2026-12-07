@@ -33,6 +33,10 @@ export const SlideInDrawer: React.FC<SlideInDrawerProps> = ({ isOpen, onClose })
   const { wishlist } = useShop();
   const [selectedDivision, setSelectedDivision] = useState<'women' | 'kids'>('women');
   const [mounted, setMounted] = useState(false);
+  const [liveMenu, setLiveMenu] = useState<{
+    women: Array<{ id: string; slug: string; name: string; count: number; href: string }>;
+    kids: Array<{ id: string; slug: string; name: string; count: number; href: string }>;
+  } | null>(null);
   const drawerRef = useRef<HTMLElement>(null);
   const previousActiveElement = useRef<HTMLElement | null>(null);
   const touchStartX = useRef<number | null>(null);
@@ -40,6 +44,22 @@ export const SlideInDrawer: React.FC<SlideInDrawerProps> = ({ isOpen, onClose })
   useEffect(() => {
     setMounted(true);
   }, []);
+
+  useEffect(() => {
+    if (!isOpen || liveMenu) return;
+    let cancelled = false;
+    fetch('/api/categories/menu')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!cancelled && data && Array.isArray(data.women) && Array.isArray(data.kids)) {
+          setLiveMenu(data);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [isOpen, liveMenu]);
 
   const handleClose = useCallback(() => {
     onClose();
@@ -160,8 +180,15 @@ export const SlideInDrawer: React.FC<SlideInDrawerProps> = ({ isOpen, onClose })
 
   if (!mounted || !isOpen) return null;
 
-  const currentCategories =
-    selectedDivision === 'women' ? WOMEN_CIRCLE_CATEGORIES : KIDS_CIRCLE_CATEGORIES;
+  const circleImageMap = React.useMemo(() => {
+    const map = new Map<string, string>();
+    [...WOMEN_CIRCLE_CATEGORIES, ...KIDS_CIRCLE_CATEGORIES].forEach((c) => {
+      if (c.image) map.set(c.slug.toLowerCase(), c.image);
+    });
+    return map;
+  }, []);
+
+  const currentCategories = liveMenu ? liveMenu[selectedDivision] : [];
 
   const content = (
     <>
@@ -292,29 +319,36 @@ export const SlideInDrawer: React.FC<SlideInDrawerProps> = ({ isOpen, onClose })
               </span>
             </Link>
 
-            {/* Category tiles */}
-            {currentCategories.map((cat) => (
-              <Link
-                key={cat.id}
-                href={`/shop?category=${encodeURIComponent(cat.slug)}&target=${selectedDivision}`}
-                onClick={handleClose}
-                className="bg-white rounded-xl border border-[#EFE7E2] p-3 flex flex-col items-center justify-center text-center shadow-2xs hover:border-[#B8903A]/50 active:scale-[0.97] transition-all cursor-pointer group"
-              >
-                <div className="relative w-12 h-12 rounded-full overflow-hidden bg-[#FAF6EE] border border-[#B8903A]/20 flex items-center justify-center mb-2 shrink-0 group-hover:scale-105 transition-transform">
-                  <Image
-                    src={cat.image}
-                    alt={cat.name}
-                    fill
-                    sizes="48px"
-                    className="object-contain p-0.5"
-                    loading="lazy"
-                  />
-                </div>
-                <span className="text-[13px] sm:text-[14px] font-semibold text-[#1A1E3A] line-clamp-1 leading-tight">
-                  {cat.name}
-                </span>
-              </Link>
-            ))}
+            {/* Category tiles (live DB in-stock categories, category-only links) */}
+            {currentCategories.map((cat) => {
+              const thumb = circleImageMap.get(cat.slug.toLowerCase());
+              return (
+                <Link
+                  key={cat.id}
+                  href={`/shop?category=${encodeURIComponent(cat.slug)}`}
+                  onClick={handleClose}
+                  className="bg-white rounded-xl border border-[#EFE7E2] p-3 flex flex-col items-center justify-center text-center shadow-2xs hover:border-[#B8903A]/50 active:scale-[0.97] transition-all cursor-pointer group"
+                >
+                  <div className="relative w-12 h-12 rounded-full overflow-hidden bg-[#FAF6EE] border border-[#B8903A]/20 flex items-center justify-center mb-2 shrink-0 group-hover:scale-105 transition-transform">
+                    {thumb ? (
+                      <Image
+                        src={thumb}
+                        alt={cat.name}
+                        fill
+                        sizes="48px"
+                        className="object-contain p-0.5"
+                        loading="lazy"
+                      />
+                    ) : (
+                      <Sparkles className="w-5 h-5 text-[#B8903A]" />
+                    )}
+                  </div>
+                  <span className="text-[13px] sm:text-[14px] font-semibold text-[#1A1E3A] line-clamp-1 leading-tight">
+                    {cat.name}
+                  </span>
+                </Link>
+              );
+            })}
 
             {/* Last Tile: View All */}
             <Link

@@ -80,7 +80,7 @@ export default function LoginIncentivePopup() {
     const preloadTimer = setTimeout(() => {
       if (typeof window !== 'undefined') {
         const img = new window.Image();
-        img.src = '/popup-gift.webp';
+        img.src = '/newpopuplogin.webp';
       }
     }, 5000);
 
@@ -175,7 +175,7 @@ export default function LoginIncentivePopup() {
         <div className="relative w-full h-[196px] sm:h-[216px] overflow-hidden bg-gradient-to-br from-[#F7E7CE] via-[#F2D9CC] to-[#FAF6F1] select-none">
           {!imgError && (
             <Image
-              src="/popup-gift.webp"
+              src="/newpopuplogin.webp"
               alt="The Girls Collections Welcome Gift"
               width={800}
               height={1000}
