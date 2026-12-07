@@ -178,8 +178,6 @@ export const SlideInDrawer: React.FC<SlideInDrawerProps> = ({ isOpen, onClose })
     touchStartX.current = null;
   };
 
-  if (!mounted || !isOpen) return null;
-
   const circleImageMap = React.useMemo(() => {
     const map = new Map<string, string>();
     [...WOMEN_CIRCLE_CATEGORIES, ...KIDS_CIRCLE_CATEGORIES].forEach((c) => {
@@ -187,6 +185,8 @@ export const SlideInDrawer: React.FC<SlideInDrawerProps> = ({ isOpen, onClose })
     });
     return map;
   }, []);
+
+  if (!mounted || !isOpen) return null;
 
   const currentCategories = liveMenu ? liveMenu[selectedDivision] : [];
 
