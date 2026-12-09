@@ -71,7 +71,7 @@ export default function Navbar({ isFloating = false }: NavbarProps) {
     const handleCartBounce = () => {
       setCartBouncing(true);
       if (bounceTimer) clearTimeout(bounceTimer);
-      bounceTimer = setTimeout(() => setCartBouncing(false), 400);
+      bounceTimer = setTimeout(() => setCartBouncing(false), 600);
     };
     window.addEventListener('scroll', handleScroll, { passive: true });
     window.addEventListener('open-category-menu', handleOpenCategoryMenu);
@@ -264,15 +264,27 @@ export default function Navbar({ isFloating = false }: NavbarProps) {
             {/* Shopping Bag Icon */}
             <button
               onClick={() => setIsCartOpen(true)}
+              data-cart-target
               className={`w-10 h-10 flex items-center justify-center hover:opacity-75 transition-opacity relative cursor-pointer focus:outline-none touch-manipulation ${
-                cartBouncing ? 'animate-cart-bounce' : ''
+                cartBouncing ? 'animate-bag-squash' : ''
               }`}
               title="Shopping Bag"
               aria-label="Cart"
             >
+              {cartBouncing && (
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-1 rounded-full border-2 border-[#B76E79] animate-bag-sparkle-ring"
+                />
+              )}
               <ShoppingBag className="w-5 h-5 stroke-[1.5]" />
               {cartCount > 0 && (
-                <span className="absolute top-1.5 right-1.5 w-4 h-4 rounded-full text-[9px] font-bold flex items-center justify-center font-sans bg-[#B8924A] text-white">
+                <span
+                  key={cartBouncing ? `pop-${cartCount}` : `idle-${cartCount}`}
+                  className={`absolute top-1.5 right-1.5 w-4 h-4 rounded-full text-[9px] font-bold flex items-center justify-center font-sans bg-[#B8924A] text-white ${
+                    cartBouncing ? 'animate-badge-pop' : ''
+                  }`}
+                >
                   {cartCount}
                 </span>
               )}

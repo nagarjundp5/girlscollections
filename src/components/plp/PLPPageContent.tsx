@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useTransition, useCallback, useMemo, useRef } from 'react';
+import React, { useState, useEffect, useLayoutEffect, useTransition, useCallback, useMemo, useRef } from 'react';
 import { useRouter, useSearchParams, usePathname } from 'next/navigation';
 import Link from 'next/link';
 import dynamic from 'next/dynamic';
@@ -25,6 +25,22 @@ const SortSheetModal = dynamic(
   () => import('./SortSheetModal').then((m) => m.SortSheetModal),
   { ssr: false }
 );
+
+const SHOP_STATE_PREFIX = 'tgc_shop_state:';
+const SHOP_STATE_TTL_MS = 30 * 60 * 1000;
+
+let lastPopstateAt = 0;
+if (typeof window !== 'undefined') {
+  const w = window as unknown as { __tgcPopstateBound?: boolean };
+  if (!w.__tgcPopstateBound) {
+    w.__tgcPopstateBound = true;
+    window.addEventListener('popstate', () => {
+      lastPopstateAt = Date.now();
+    });
+  }
+}
+
+const useIsomorphicLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect;
 
 interface PLPPageContentProps {
   initialCategory?: string;
@@ -105,6 +121,94 @@ export const PLPPageContent: React.FC<PLPPageContentProps> = ({
   const loadMoreReqIdRef = useRef(0);
   const prefetchedPageRef = useRef<{ pageKey: string; data: any } | null>(null);
   const prefetchingKeyRef = useRef<string | null>(null);
+  const restoredKeyRef = useRef<string | null>(null);
+
+  const searchKey = searchParams.toString();
+
+  // Save current shop scroll + loaded items before navigating to a product
+  const saveShopState = useCallback(() => {
+    if (typeof window === 'undefined') return;
+    try {
+      const fullUrl = `${window.location.pathname}${window.location.search}`;
+      const payload = {
+        scrollY: window.scrollY || document.documentElement.scrollTop || 0,
+        filters: window.location.search,
+        page,
+        products,
+        totalCount,
+        hasMore,
+        timestamp: Date.now(),
+      };
+      sessionStorage.setItem(`${SHOP_STATE_PREFIX}${fullUrl}`, JSON.stringify(payload));
+    } catch {
+      // Ignore quota errors
+    }
+  }, [page, products, totalCount, hasMore]);
+
+  // Restore scroll + state on back/forward navigation before paint (no skeleton/flash)
+  useIsomorphicLayoutEffect(() => {
+    if (typeof window === 'undefined') return;
+
+    const prevRestoration = window.history.scrollRestoration;
+    window.history.scrollRestoration = 'manual';
+
+    const fullUrl = `${window.location.pathname}${window.location.search}`;
+    const storageKey = `${SHOP_STATE_PREFIX}${fullUrl}`;
+
+    let isBackNav = Date.now() - lastPopstateAt < 3000;
+    if (!isBackNav && typeof performance !== 'undefined' && performance.getEntriesByType) {
+      const navEntry = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined;
+      if (navEntry?.type === 'back_forward') {
+        isBackNav = true;
+      }
+    }
+
+    let rafId = 0;
+    let cancelled = false;
+
+    if (isBackNav) {
+      try {
+        const raw = sessionStorage.getItem(storageKey);
+        if (raw) {
+          const saved = JSON.parse(raw);
+          const isExpired = !saved?.timestamp || Date.now() - saved.timestamp > SHOP_STATE_TTL_MS;
+          if (isExpired) {
+            sessionStorage.removeItem(storageKey);
+          } else if (Array.isArray(saved.products) && saved.products.length > 0) {
+            restoredKeyRef.current = searchKey;
+            lastPopstateAt = 0;
+            setProducts(saved.products);
+            setPage(saved.page || 1);
+            setTotalCount(typeof saved.totalCount === 'number' ? saved.totalCount : saved.products.length);
+            setHasMore(Boolean(saved.hasMore));
+            setIsLoadingMore(false);
+
+            const targetY = typeof saved.scrollY === 'number' ? saved.scrollY : 0;
+            let attempts = 0;
+            const restoreScroll = () => {
+              if (cancelled) return;
+              attempts += 1;
+              const docHeight = document.documentElement.scrollHeight;
+              if (docHeight >= targetY + window.innerHeight * 0.4 || attempts >= 20) {
+                window.scrollTo({ top: targetY, behavior: 'instant' as ScrollBehavior });
+                return;
+              }
+              rafId = window.requestAnimationFrame(restoreScroll);
+            };
+            rafId = window.requestAnimationFrame(restoreScroll);
+          }
+        }
+      } catch {
+        // Ignore corrupt storage
+      }
+    }
+
+    return () => {
+      cancelled = true;
+      if (rafId) window.cancelAnimationFrame(rafId);
+      window.history.scrollRestoration = prevRestoration || 'auto';
+    };
+  }, []);
 
   const priceBounds = useMemo(
     () => initialData?.priceBounds || { min: 500, max: 35000 },
@@ -119,6 +223,7 @@ export const PLPPageContent: React.FC<PLPPageContentProps> = ({
     }
     loadMoreReqIdRef.current += 1;
     if (searchParams.toString()) return;
+    if (restoredKeyRef.current === searchKey) return;
     setIsLoadingMore(false);
 
     if (initialData?.products) {
@@ -136,7 +241,6 @@ export const PLPPageContent: React.FC<PLPPageContentProps> = ({
 
   // Because /shop and /collection/[slug] are statically cached via ISR, fetch filtered/sorted
   // results from cached /api/products/plp whenever URL searchParams are present, and add noindex.
-  const searchKey = searchParams.toString();
   useEffect(() => {
     const isFiltered =
       searchParams.has('sort') ||
@@ -169,6 +273,10 @@ export const PLPPageContent: React.FC<PLPPageContentProps> = ({
     }
 
     if (!searchKey) return;
+    if (restoredKeyRef.current === searchKey) {
+      restoredKeyRef.current = null;
+      return;
+    }
 
     const controller = new AbortController();
     const params = new URLSearchParams(searchKey);
@@ -265,6 +373,12 @@ export const PLPPageContent: React.FC<PLPPageContentProps> = ({
 
   // Apply filters by writing to URL once (SQL filters server-side)
   const handleApplyFilters = (newFilters: DraftFilters) => {
+    restoredKeyRef.current = null;
+    if (typeof window !== 'undefined') {
+      try {
+        sessionStorage.removeItem(`${SHOP_STATE_PREFIX}${window.location.pathname}${window.location.search}`);
+      } catch {}
+    }
     startTransition(() => {
       const params = new URLSearchParams();
 
@@ -317,6 +431,12 @@ export const PLPPageContent: React.FC<PLPPageContentProps> = ({
 
   // Select Sort (SQL sorts server-side)
   const handleSelectSort = (sortVal: string) => {
+    restoredKeyRef.current = null;
+    if (typeof window !== 'undefined') {
+      try {
+        sessionStorage.removeItem(`${SHOP_STATE_PREFIX}${window.location.pathname}${window.location.search}`);
+      } catch {}
+    }
     startTransition(() => {
       const params = new URLSearchParams(searchParams.toString());
       params.set('sort', sortVal);
@@ -505,7 +625,15 @@ export const PLPPageContent: React.FC<PLPPageContentProps> = ({
       />
 
       {/* Product Grid Stage */}
-      <main className="w-full">
+      <main
+        className="w-full"
+        onClickCapture={(e) => {
+          const anchor = (e.target as HTMLElement | null)?.closest('a[href^="/shop/"]');
+          if (anchor) {
+            saveShopState();
+          }
+        }}
+      >
         <ProductGrid
           products={products}
           isLoading={isLoadingMore || isPending}

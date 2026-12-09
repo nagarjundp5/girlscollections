@@ -7,6 +7,7 @@ import { formatSizeLabel, isKidsGender } from '@/lib/formatSizeLabel';
 import { clCard34 } from '@/lib/cloudinary';
 import { useShop } from '@/context/ShopContext';
 import { haptic } from '@/lib/haptics';
+import { flyToBag, triggerAddToBagHaptic } from '@/lib/flyToBag';
 
 interface StickyAddToCartBarProps {
   product: Product;
@@ -24,6 +25,9 @@ export const StickyAddToCartBar: React.FC<StickyAddToCartBarProps> = ({
   onScrollToSize,
 }) => {
   const [isVisible, setIsVisible] = useState(false);
+  const [addedFeedback, setAddedFeedback] = useState(false);
+  const [heartAnim, setHeartAnim] = useState<'idle' | 'like' | 'unlike'>('idle');
+  const [burstKey, setBurstKey] = useState(0);
   const { isInWishlist, toggleWishlist } = useShop();
 
   const isKids = isKidsGender((product as any).gender || product.target);
@@ -67,8 +71,35 @@ export const StickyAddToCartBar: React.FC<StickyAddToCartBarProps> = ({
   }, []);
 
   const handleHeartClick = () => {
-    haptic('tap');
+    const nextLiked = !inWishlist;
+    if (nextLiked) {
+      try {
+        if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+          navigator.vibrate(12);
+        }
+      } catch {}
+      setBurstKey((k) => k + 1);
+      setHeartAnim('like');
+      setTimeout(() => setHeartAnim('idle'), 620);
+    } else {
+      haptic('tap');
+      setHeartAnim('unlike');
+      setTimeout(() => setHeartAnim('idle'), 280);
+    }
     toggleWishlist(product.id);
+  };
+
+  const handleStickyAdd = (e: React.MouseEvent<HTMLButtonElement>) => {
+    if (!selectedSize) {
+      onScrollToSize();
+      return;
+    }
+    if (addedFeedback) return;
+    triggerAddToBagHaptic();
+    onAddToCart();
+    setAddedFeedback(true);
+    flyToBag({ sourceEl: e.currentTarget, imageUrl: thumbUrl });
+    setTimeout(() => setAddedFeedback(false), 1200);
   };
 
   return (
@@ -116,23 +147,77 @@ export const StickyAddToCartBar: React.FC<StickyAddToCartBarProps> = ({
         <div className="flex items-center gap-1.5 shrink-0">
           <button
             type="button"
-            onClick={selectedSize ? onAddToCart : onScrollToSize}
-            className="h-10 px-4 rounded-full bg-[#B76E79] hover:bg-[#A35D68] active:scale-[0.97] text-white font-sans text-xs font-semibold inline-flex items-center justify-center gap-1.5 shadow-xs transition-transform cursor-pointer whitespace-nowrap"
+            onClick={handleStickyAdd}
+            aria-busy={addedFeedback}
+            className={`relative overflow-hidden h-10 px-4 rounded-full bg-[#B76E79] hover:bg-[#A35D68] active:scale-[0.97] text-white font-sans text-xs font-semibold inline-flex items-center justify-center gap-1.5 shadow-xs transition-transform cursor-pointer whitespace-nowrap ${
+              addedFeedback ? 'pointer-events-none' : ''
+            }`}
           >
-            <ShoppingBag className="w-3.5 h-3.5" />
-            <span>Add to Bag</span>
+            {addedFeedback && (
+              <span
+                className="absolute inset-0 bg-gradient-to-r from-transparent via-[#F4E3DE]/45 to-transparent animate-rosegold-sweep pointer-events-none will-change-transform"
+                aria-hidden="true"
+              />
+            )}
+            {addedFeedback ? (
+              <span className="relative z-10 inline-flex items-center gap-1.5">
+                <svg
+                  viewBox="0 0 24 24"
+                  className="w-4 h-4 text-white fill-none stroke-current"
+                  strokeWidth="2.8"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M5 13l4 4L19 7" className="animate-check-draw" />
+                </svg>
+                <span>Added</span>
+              </span>
+            ) : (
+              <>
+                <ShoppingBag className="w-3.5 h-3.5" />
+                <span>Add to Bag</span>
+              </>
+            )}
           </button>
 
-          <button
-            type="button"
-            onClick={handleHeartClick}
-            aria-label={inWishlist ? 'Remove from wishlist' : 'Add to wishlist'}
-            className="w-10 h-10 rounded-full bg-[#1B2A4A] hover:bg-[#273B66] active:scale-[0.95] text-white flex items-center justify-center transition-transform cursor-pointer shrink-0"
-          >
-            <Heart
-              className={`w-4 h-4 ${inWishlist ? 'fill-[#E87A90] text-[#E87A90]' : 'text-white'}`}
-            />
-          </button>
+          <div className="relative inline-flex items-center justify-center shrink-0">
+            {heartAnim === 'like' && (
+              <span
+                key={burstKey}
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0 flex items-center justify-center z-30"
+              >
+                <span className="absolute inset-0 rounded-full border-2 border-[#E87A90] animate-heart-ring-pulse" />
+                <span className="wishlist-burst-dot b1" />
+                <span className="wishlist-burst-dot b2" />
+                <span className="wishlist-burst-dot b3" />
+                <span className="wishlist-burst-dot b4" />
+                <span className="wishlist-burst-dot b5" />
+                <span className="wishlist-burst-dot b6" />
+                <span className="wishlist-burst-dot b7" />
+                <span className="wishlist-burst-dot b8" />
+              </span>
+            )}
+            <button
+              type="button"
+              onClick={handleHeartClick}
+              aria-label={inWishlist ? 'Remove from wishlist' : 'Add to wishlist'}
+              className="relative z-20 w-11 h-11 min-w-[44px] min-h-[44px] rounded-full bg-[#1B2A4A] hover:bg-[#273B66] active:scale-90 text-white flex items-center justify-center transition-transform cursor-pointer shrink-0"
+            >
+              <Heart
+                className={`w-4 h-4 transition-colors duration-200 ${
+                  inWishlist ? 'fill-[#E87A90] text-[#E87A90]' : 'text-white'
+                } ${
+                  heartAnim === 'like'
+                    ? 'animate-heart-spring-pop'
+                    : heartAnim === 'unlike'
+                    ? 'animate-heart-unlike'
+                    : ''
+                }`}
+              />
+            </button>
+          </div>
         </div>
       </div>
     </div>

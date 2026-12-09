@@ -78,6 +78,13 @@ export const ProductCard: React.FC<ProductCardProps> = React.memo(({
                 didSwipeRef.current = true;
               }
             }}
+            onTouchEnd={() => {
+              touchStartRef.current = null;
+            }}
+            onTouchCancel={() => {
+              touchStartRef.current = null;
+              didSwipeRef.current = false;
+            }}
             onClickCapture={(e) => {
               if (didSwipeRef.current) {
                 e.preventDefault();
@@ -88,6 +95,7 @@ export const ProductCard: React.FC<ProductCardProps> = React.memo(({
             className="w-full h-full flex overflow-x-auto snap-x snap-mandatory no-scrollbar select-none"
             style={{
               scrollSnapType: 'x mandatory',
+              overscrollBehaviorX: 'contain',
               touchAction: 'pan-y pinch-zoom',
               WebkitOverflowScrolling: 'touch',
             }}
@@ -101,6 +109,7 @@ export const ProductCard: React.FC<ProductCardProps> = React.memo(({
                   <ProductLink
                     href={`/shop/${product.slug}`}
                     className="block w-full h-full relative"
+                    draggable={false}
                     eagerPrefetch={index < 6}
                   >
                     <PlpCardImage

@@ -17,7 +17,7 @@ export const LuxuryHeartButton: React.FC<LuxuryHeartButtonProps> = ({
   size = 'md',
 }) => {
   const [burstKey, setBurstKey] = useState(0);
-  const [isPopping, setIsPopping] = useState(false);
+  const [animState, setAnimState] = useState<'idle' | 'like' | 'unlike'>('idle');
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
@@ -30,26 +30,37 @@ export const LuxuryHeartButton: React.FC<LuxuryHeartButtonProps> = ({
     e.preventDefault();
     e.stopPropagation();
 
+    if (timerRef.current) clearTimeout(timerRef.current);
+
     if (!isLiked) {
-      haptic('heart');
-      setIsPopping(true);
+      try {
+        if (
+          typeof window !== 'undefined' &&
+          !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches &&
+          typeof navigator !== 'undefined' &&
+          typeof navigator.vibrate === 'function'
+        ) {
+          navigator.vibrate(12);
+        }
+      } catch {}
+      setAnimState('like');
       setBurstKey((k) => k + 1);
-      if (timerRef.current) clearTimeout(timerRef.current);
-      timerRef.current = setTimeout(() => setIsPopping(false), 300);
+      timerRef.current = setTimeout(() => setAnimState('idle'), 620);
       if (typeof window !== 'undefined') {
         window.dispatchEvent(new CustomEvent('tgc-wishlist-pop'));
       }
     } else {
       haptic('tap');
-      setIsPopping(false);
+      setAnimState('unlike');
+      timerRef.current = setTimeout(() => setAnimState('idle'), 280);
     }
     onToggle(e);
   };
 
   const containerSizes = {
-    sm: 'w-[36px] h-[36px]',
-    md: 'w-[44px] h-[44px]',
-    lg: 'w-[48px] h-[48px]',
+    sm: 'w-[44px] h-[44px] min-w-[44px] min-h-[44px]',
+    md: 'w-[44px] h-[44px] min-w-[44px] min-h-[44px]',
+    lg: 'w-[48px] h-[48px] min-w-[44px] min-h-[44px]',
   };
 
   const iconSizes = {
@@ -60,35 +71,43 @@ export const LuxuryHeartButton: React.FC<LuxuryHeartButtonProps> = ({
 
   return (
     <div className={`relative inline-flex items-center justify-center shrink-0 ${className}`}>
-      {/* 6 CSS-only particles burst outward on like */}
-      {isPopping && (
+      {/* 8 CSS-only particles + ring pulse burst outward on like */}
+      {animState === 'like' && (
         <span
           key={burstKey}
           aria-hidden="true"
           className="pointer-events-none absolute inset-0 flex items-center justify-center z-30"
         >
-          <span className="heart-particle p1" />
-          <span className="heart-particle p2" />
-          <span className="heart-particle p3" />
-          <span className="heart-particle p4" />
-          <span className="heart-particle p5" />
-          <span className="heart-particle p6" />
+          <span className="absolute inset-0 rounded-full border-2 border-[#D94F5C] animate-heart-ring-pulse" />
+          <span className="wishlist-burst-dot b1" />
+          <span className="wishlist-burst-dot b2" />
+          <span className="wishlist-burst-dot b3" />
+          <span className="wishlist-burst-dot b4" />
+          <span className="wishlist-burst-dot b5" />
+          <span className="wishlist-burst-dot b6" />
+          <span className="wishlist-burst-dot b7" />
+          <span className="wishlist-burst-dot b8" />
         </span>
       )}
 
       <button
         type="button"
         onClick={handleClick}
-        className={`relative z-20 ${containerSizes[size]} rounded-full bg-white border border-[#EADFD6]/80 shadow-[0_3px_12px_rgba(26,30,58,0.08)] flex items-center justify-center transition-transform duration-150 active:scale-95 select-none focus:outline-none cursor-pointer ${
-          isPopping ? 'animate-heart-pop-spring' : ''
-        }`}
+        className={`relative z-20 ${containerSizes[size]} rounded-full bg-white border border-[#EADFD6]/80 shadow-[0_3px_12px_rgba(26,30,58,0.08)] flex items-center justify-center transition-transform duration-150 active:scale-90 select-none focus:outline-none cursor-pointer touch-manipulation`}
+        style={{ WebkitTapHighlightColor: 'transparent' }}
         aria-label={isLiked ? 'Remove from wishlist' : 'Add to wishlist'}
       >
         <svg
-          className={`${iconSizes[size]} transition-all duration-200 ${
+          className={`${iconSizes[size]} transition-colors duration-200 ${
             isLiked
               ? 'fill-[var(--cta)] text-[var(--cta)]'
               : 'fill-none text-[var(--ink)] hover:text-[var(--cta)]'
+          } ${
+            animState === 'like'
+              ? 'animate-heart-spring-pop'
+              : animState === 'unlike'
+              ? 'animate-heart-unlike'
+              : ''
           }`}
           viewBox="0 0 24 24"
           stroke="currentColor"

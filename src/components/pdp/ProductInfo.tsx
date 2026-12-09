@@ -26,6 +26,8 @@ import { formatSizeLabel, getSizeAgeSubtitle, getWomenSizeSubtitle } from '@/lib
 import { siteConfig } from '@/lib/siteConfig';
 import { buildWhatsAppUrl } from '@/config/site';
 import { haptic } from '@/lib/haptics';
+import { flyToBag, triggerAddToBagHaptic } from '@/lib/flyToBag';
+import { clCard34 } from '@/lib/cloudinary';
 
 interface ProductInfoProps {
   product: Product;
@@ -127,20 +129,23 @@ export const ProductInfo: React.FC<ProductInfoProps> = ({
     sizeSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
   };
 
-  const handleAdd = () => {
+  const handleAdd = (e: React.MouseEvent<HTMLButtonElement>) => {
+    if (addedFeedback) return;
     if (!selectedSize) {
       triggerSizePrompt();
       return;
     }
     setSizeError(false);
-    haptic('success');
-    // Default color payload preserved for backend compatibility
+    triggerAddToBagHaptic();
+    // Cart update happens immediately (animation is purely cosmetic)
     addToCart(product, selectedSize, activeColorName, quantity);
     setAddedFeedback(true);
-    if (typeof window !== 'undefined') {
-      window.dispatchEvent(new Event('tgc-cart-bounce'));
-    }
-    setTimeout(() => setAddedFeedback(false), 1400);
+
+    const thumbRaw = product.images?.[0] || '';
+    const thumbUrl = thumbRaw ? clCard34(thumbRaw) : '';
+    flyToBag({ sourceEl: e.currentTarget, imageUrl: thumbUrl });
+
+    setTimeout(() => setAddedFeedback(false), 1200);
   };
 
   const handleBuyNow = () => {
@@ -451,22 +456,34 @@ export const ProductInfo: React.FC<ProductInfoProps> = ({
           <button
             type="button"
             onClick={handleAdd}
-            className={`relative overflow-hidden w-full h-[52px] rounded-[14px] bg-[var(--cta)] hover:bg-[var(--cta-hover)] text-white font-sans text-[15px] font-bold flex items-center justify-center gap-2.5 transition-transform duration-150 cursor-pointer active:scale-[0.97] shadow-xs select-none ${
-              addedFeedback ? 'animate-cta-press' : ''
+            aria-busy={addedFeedback}
+            className={`relative overflow-hidden w-full h-[52px] rounded-[14px] text-white font-sans text-[15px] font-bold flex items-center justify-center gap-2.5 transition-[transform,background-color] duration-200 cursor-pointer active:scale-[0.97] shadow-xs select-none ${
+              addedFeedback
+                ? 'bg-[#B76E79] pointer-events-none'
+                : 'bg-[var(--cta)] hover:bg-[var(--cta-hover)]'
             }`}
           >
-            {/* CSS light sweep on add */}
+            {/* Rose-gold fill sweep on add */}
             {addedFeedback && (
               <span
-                className="absolute inset-0 w-1/2 h-full bg-gradient-to-r from-transparent via-white/35 to-transparent -skew-x-12 animate-shine-sweep pointer-events-none"
+                className="absolute inset-0 bg-gradient-to-r from-transparent via-[#F4E3DE]/45 to-transparent animate-rosegold-sweep pointer-events-none will-change-transform"
                 aria-hidden="true"
               />
             )}
             {addedFeedback ? (
-              <>
-                <Check className="w-4 h-4 text-white stroke-[3]" />
-                <span>Added to bag ✓</span>
-              </>
+              <span className="relative z-10 inline-flex items-center gap-2">
+                <svg
+                  viewBox="0 0 24 24"
+                  className="w-5 h-5 text-white fill-none stroke-current"
+                  strokeWidth="2.8"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M5 13l4 4L19 7" className="animate-check-draw" />
+                </svg>
+                <span>Added to Bag</span>
+              </span>
             ) : (
               <>
                 <ShoppingBag className="w-4 h-4 text-white" />

@@ -120,6 +120,7 @@ export const ProductCard: React.FC<ProductCardProps> = React.memo(({
             }`}
             style={{
               scrollSnapType: 'x mandatory',
+              overscrollBehaviorX: 'contain',
               touchAction: 'pan-y pinch-zoom',
               WebkitOverflowScrolling: 'touch',
             }}

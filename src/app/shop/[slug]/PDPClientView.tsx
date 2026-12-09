@@ -117,10 +117,6 @@ export function PDPClientView({ product, relatedProducts }: PDPClientViewProps) 
     }
     const defaultColor = selectedVariant?.colour_name || product.colors?.[0]?.name || 'Standard';
     addToCart(effectiveProduct, selectedSize, defaultColor, 1);
-    if (typeof window !== 'undefined') {
-      window.dispatchEvent(new Event('tgc-cart-bounce'));
-    }
-    haptic('tap');
   };
 
   const handleShare = async () => {

@@ -561,6 +561,143 @@ body[data-menu-open="true"] #whatsapp-floating-button {
   animation: archWordmarkFade 500ms ease-out forwards;
 }
 
+/* ── Mobile Bottom Nav: Apple Liquid Glass ── */
+.liquid-glass-nav {
+  background: rgba(250, 246, 238, 0.72);
+  -webkit-backdrop-filter: blur(22px) saturate(180%);
+  backdrop-filter: blur(22px) saturate(180%);
+  border: 1px solid rgba(255, 255, 255, 0.4);
+  box-shadow:
+    0 12px 32px rgba(26, 30, 58, 0.14),
+    0 2px 8px rgba(26, 30, 58, 0.06),
+    inset 0 1px 0 rgba(255, 255, 255, 0.55);
+}
+
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .liquid-glass-nav {
+    background: #FAF6EE;
+  }
+}
+
+@keyframes liquidBlobStretch {
+  0% { transform: scaleX(1); }
+  45% { transform: scaleX(1.15); }
+  100% { transform: scaleX(1); }
+}
+
+.animate-blob-stretch {
+  animation: liquidBlobStretch 450ms cubic-bezier(0.34, 1.56, 0.64, 1) 1;
+}
+
+/* ── Add to Bag Signature Animations (GPU transform/opacity only) ── */
+@keyframes bagSquashBounce {
+  0% { transform: scale(1, 1); }
+  25% { transform: scale(1.22, 0.82); }
+  55% { transform: scale(0.9, 1.12); }
+  80% { transform: scale(1.04, 0.97); }
+  100% { transform: scale(1, 1); }
+}
+
+.animate-bag-squash {
+  animation: bagSquashBounce 440ms cubic-bezier(0.34, 1.56, 0.64, 1) 1;
+}
+
+@keyframes badgeSpringPop {
+  0% { transform: scale(1); }
+  45% { transform: scale(1.4); }
+  100% { transform: scale(1); }
+}
+
+.animate-badge-pop {
+  animation: badgeSpringPop 420ms cubic-bezier(0.34, 1.56, 0.64, 1) 1;
+}
+
+@keyframes bagSparkleRing {
+  0% { transform: scale(0.65); opacity: 0.85; }
+  100% { transform: scale(1.9); opacity: 0; }
+}
+
+.animate-bag-sparkle-ring {
+  animation: bagSparkleRing 550ms cubic-bezier(0.16, 1, 0.3, 1) 1 forwards;
+}
+
+@keyframes checkStrokeDraw {
+  0% { stroke-dashoffset: 28; }
+  100% { stroke-dashoffset: 0; }
+}
+
+.animate-check-draw {
+  stroke-dasharray: 28;
+  stroke-dashoffset: 28;
+  animation: checkStrokeDraw 320ms cubic-bezier(0.22, 1, 0.36, 1) 60ms 1 forwards;
+}
+
+@keyframes roseGoldSweep {
+  0% { transform: translateX(-110%); opacity: 0.9; }
+  100% { transform: translateX(110%); opacity: 0; }
+}
+
+.animate-rosegold-sweep {
+  animation: roseGoldSweep 750ms cubic-bezier(0.22, 1, 0.36, 1) 1 forwards;
+}
+
+/* ── Wishlist Heart Like/Unlike Animations (GPU transform/opacity only) ── */
+@keyframes heartSpringPop {
+  0% { transform: scale(0.6); }
+  55% { transform: scale(1.3); }
+  100% { transform: scale(1); }
+}
+
+.animate-heart-spring-pop {
+  animation: heartSpringPop 420ms cubic-bezier(0.34, 1.56, 0.64, 1) 1;
+}
+
+@keyframes heartUnlikeFade {
+  0% { transform: scale(1); opacity: 0.85; }
+  45% { transform: scale(0.8); opacity: 0.7; }
+  100% { transform: scale(1); opacity: 1; }
+}
+
+.animate-heart-unlike {
+  animation: heartUnlikeFade 260ms ease-out 1;
+}
+
+@keyframes heartRingPulse {
+  0% { transform: scale(0.55); opacity: 0.75; }
+  100% { transform: scale(1.75); opacity: 0; }
+}
+
+.animate-heart-ring-pulse {
+  animation: heartRingPulse 520ms cubic-bezier(0.16, 1, 0.3, 1) 1 forwards;
+}
+
+@keyframes heartBurst1 { 0%{transform:translate3d(0,0,0) scale(0.4);opacity:1;} 100%{transform:translate3d(-18px,-18px,0) scale(0.95);opacity:0;} }
+@keyframes heartBurst2 { 0%{transform:translate3d(0,0,0) scale(0.4);opacity:1;} 100%{transform:translate3d(18px,-18px,0) scale(0.95);opacity:0;} }
+@keyframes heartBurst3 { 0%{transform:translate3d(0,0,0) scale(0.4);opacity:1;} 100%{transform:translate3d(0,-24px,0) scale(1);opacity:0;} }
+@keyframes heartBurst4 { 0%{transform:translate3d(0,0,0) scale(0.4);opacity:1;} 100%{transform:translate3d(-22px,4px,0) scale(0.85);opacity:0;} }
+@keyframes heartBurst5 { 0%{transform:translate3d(0,0,0) scale(0.4);opacity:1;} 100%{transform:translate3d(22px,4px,0) scale(0.85);opacity:0;} }
+@keyframes heartBurst6 { 0%{transform:translate3d(0,0,0) scale(0.4);opacity:1;} 100%{transform:translate3d(-14px,18px,0) scale(0.8);opacity:0;} }
+@keyframes heartBurst7 { 0%{transform:translate3d(0,0,0) scale(0.4);opacity:1;} 100%{transform:translate3d(14px,18px,0) scale(0.8);opacity:0;} }
+@keyframes heartBurst8 { 0%{transform:translate3d(0,0,0) scale(0.4);opacity:1;} 100%{transform:translate3d(0,22px,0) scale(0.75);opacity:0;} }
+
+.wishlist-burst-dot {
+  position: absolute;
+  width: 5px;
+  height: 5px;
+  border-radius: 9999px;
+  pointer-events: none;
+  opacity: 0;
+  will-change: transform, opacity;
+}
+.wishlist-burst-dot.b1 { animation: heartBurst1 580ms cubic-bezier(0.16, 1, 0.3, 1) 1 forwards; background: #B76E79; }
+.wishlist-burst-dot.b2 { animation: heartBurst2 580ms cubic-bezier(0.16, 1, 0.3, 1) 1 forwards; background: #D94F5C; }
+.wishlist-burst-dot.b3 { animation: heartBurst3 560ms cubic-bezier(0.16, 1, 0.3, 1) 1 forwards; background: #C9A093; }
+.wishlist-burst-dot.b4 { animation: heartBurst4 600ms cubic-bezier(0.16, 1, 0.3, 1) 1 forwards; background: #D94F5C; }
+.wishlist-burst-dot.b5 { animation: heartBurst5 600ms cubic-bezier(0.16, 1, 0.3, 1) 1 forwards; background: #B76E79; }
+.wishlist-burst-dot.b6 { animation: heartBurst6 580ms cubic-bezier(0.16, 1, 0.3, 1) 1 forwards; background: #E8B4B8; }
+.wishlist-burst-dot.b7 { animation: heartBurst7 580ms cubic-bezier(0.16, 1, 0.3, 1) 1 forwards; background: #D94F5C; }
+.wishlist-burst-dot.b8 { animation: heartBurst8 580ms cubic-bezier(0.16, 1, 0.3, 1) 1 forwards; background: #B76E79; }
+
 /* Respect prefers-reduced-motion */
 @media (prefers-reduced-motion: reduce) {
   .animate-cta-press,
@@ -578,7 +715,17 @@ body[data-menu-open="true"] #whatsapp-floating-button {
   .animate-heart-pop-spring,
   .arch-stroke-anim,
   .arch-shimmer-anim,
-  .arch-wordmark-anim {
+  .arch-wordmark-anim,
+  .animate-blob-stretch,
+  .animate-bag-squash,
+  .animate-badge-pop,
+  .animate-bag-sparkle-ring,
+  .animate-check-draw,
+  .animate-rosegold-sweep,
+  .animate-heart-spring-pop,
+  .animate-heart-unlike,
+  .animate-heart-ring-pulse,
+  .wishlist-burst-dot {
     animation: none !important;
     stroke-dashoffset: 0 !important;
   }
