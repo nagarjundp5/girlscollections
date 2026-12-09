@@ -7,6 +7,7 @@ import { WishlistHeartIsland } from './WishlistHeartIsland';
 import { SizeBoxesIsland } from './SizeBoxesIsland';
 import { PlpCardImage } from './PlpCardImage';
 import { ProductLink } from '@/components/ui/ProductLink';
+import { getOptimizedImageUrl } from '@/lib/cloudinary';
 
 interface ProductCardProps {
   product: Product;
@@ -20,8 +21,9 @@ export const ProductCard: React.FC<ProductCardProps> = React.memo(({
   priority = false,
 }) => {
   const isEager = priority || index < 8;
-  const touchStartRef = useRef<{ x: number; y: number } | null>(null);
-  const didSwipeRef = useRef(false);
+  const pointerStartRef = useRef<{ x: number; y: number; scrollLeft: number } | null>(null);
+  const warmedNextSlideRef = useRef(false);
+  const scrollerRef = useRef<HTMLDivElement | null>(null);
 
   // Process images: up to 5 images for the mini carousel
   const productImages = (Array.isArray(product.images) && product.images.length > 0
@@ -54,6 +56,16 @@ export const ProductCard: React.FC<ProductCardProps> = React.memo(({
 
   const showNewBadge = product.isNew;
 
+  const warmNextSlide = () => {
+    if (warmedNextSlideRef.current || productImages.length < 2) return;
+    warmedNextSlideRef.current = true;
+    const nextUrl = getOptimizedImageUrl(productImages[1], 600);
+    if (nextUrl && typeof window !== 'undefined') {
+      const img = new window.Image();
+      img.src = nextUrl;
+    }
+  };
+
   return (
     <div
       data-product-card
@@ -65,38 +77,38 @@ export const ProductCard: React.FC<ProductCardProps> = React.memo(({
         {hasMultipleImages ? (
           /* CSS Scroll-Snap Mini Carousel */
           <div
+            ref={scrollerRef}
             data-carousel-container
-            onTouchStart={(e) => {
-              const t = e.touches[0];
-              touchStartRef.current = { x: t.clientX, y: t.clientY };
-              didSwipeRef.current = false;
+            onPointerDown={(e) => {
+              pointerStartRef.current = {
+                x: e.clientX,
+                y: e.clientY,
+                scrollLeft: e.currentTarget.scrollLeft,
+              };
+              warmNextSlide();
             }}
-            onTouchMove={(e) => {
-              if (!touchStartRef.current) return;
-              const t = e.touches[0];
-              if (Math.abs(t.clientX - touchStartRef.current.x) > 8) {
-                didSwipeRef.current = true;
-              }
-            }}
-            onTouchEnd={() => {
-              touchStartRef.current = null;
-            }}
-            onTouchCancel={() => {
-              touchStartRef.current = null;
-              didSwipeRef.current = false;
+            onScroll={() => {
+              warmNextSlide();
             }}
             onClickCapture={(e) => {
-              if (didSwipeRef.current) {
-                e.preventDefault();
-                e.stopPropagation();
-                didSwipeRef.current = false;
+              const start = pointerStartRef.current;
+              const scroller = scrollerRef.current;
+              if (start && scroller) {
+                const movedX = Math.abs(e.clientX - start.x);
+                const movedY = Math.abs(e.clientY - start.y);
+                const scrolled = Math.abs(scroller.scrollLeft - start.scrollLeft);
+                if (movedX > 8 || movedY > 8 || scrolled > 2) {
+                  e.preventDefault();
+                  e.stopPropagation();
+                }
               }
+              pointerStartRef.current = null;
             }}
             className="w-full h-full flex overflow-x-auto snap-x snap-mandatory no-scrollbar select-none"
             style={{
               scrollSnapType: 'x mandatory',
               overscrollBehaviorX: 'contain',
-              touchAction: 'pan-y pinch-zoom',
+              touchAction: 'pan-x pan-y',
               WebkitOverflowScrolling: 'touch',
             }}
           >
@@ -104,7 +116,8 @@ export const ProductCard: React.FC<ProductCardProps> = React.memo(({
               return (
                 <div
                   key={`${product.id}-slide-${imgIdx}-${imgRaw}`}
-                  className="w-full h-full shrink-0 snap-start snap-always relative"
+                  className="w-full min-w-full flex-none h-full shrink-0 snap-start snap-always relative"
+                  style={{ flex: '0 0 100%', width: '100%', minWidth: '100%', scrollSnapAlign: 'start' }}
                 >
                   <ProductLink
                     href={`/shop/${product.slug}`}
@@ -172,7 +185,7 @@ export const ProductCard: React.FC<ProductCardProps> = React.memo(({
         <WishlistHeartIsland productId={product.id} />
 
         {/* Bottom of Image: Sizes Row (Mobile persistent, Desktop slide-up hover) */}
-        <div className="absolute bottom-0 inset-x-0 z-10 sm:translate-y-full sm:opacity-0 sm:group-hover:translate-y-0 sm:group-hover:opacity-100 transition-all duration-200 ease-out">
+        <div className="pointer-events-none absolute bottom-0 inset-x-0 z-10 sm:translate-y-full sm:opacity-0 sm:group-hover:translate-y-0 sm:group-hover:opacity-100 transition-all duration-200 ease-out">
           <SizeBoxesIsland slug={product.slug} sizes={formattedSizes} />
         </div>
       </div>

@@ -44,7 +44,7 @@ export const SizeBoxesIsland: React.FC<SizeBoxesIslandProps> = ({ slug, sizes })
               prefetch={false}
               onClick={(e) => e.stopPropagation()}
               title={`Select ${s.label}`}
-              className="h-7 min-w-[28px] px-1.5 shrink-0 whitespace-nowrap border border-neutral-300 bg-white hover:bg-[#1C1417] hover:border-[#1C1417] text-[#1C1417] hover:text-white text-[10.5px] font-sans font-medium flex items-center justify-center transition-colors select-none cursor-pointer"
+              className="pointer-events-auto h-7 min-w-[28px] px-1.5 shrink-0 whitespace-nowrap border border-neutral-300 bg-white hover:bg-[#1C1417] hover:border-[#1C1417] text-[#1C1417] hover:text-white text-[10.5px] font-sans font-medium flex items-center justify-center transition-colors select-none cursor-pointer"
             >
               {s.label}
             </Link>

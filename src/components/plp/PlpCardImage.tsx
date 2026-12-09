@@ -45,6 +45,7 @@ export const PlpCardImage: React.FC<PlpCardImageProps> = ({
       <img
         src={activeSrc}
         alt={alt}
+        draggable={false}
         loading={eager ? 'eager' : 'lazy'}
         decoding={eager ? 'sync' : 'async'}
         fetchPriority={eager ? 'high' : 'auto'}
@@ -55,7 +56,12 @@ export const PlpCardImage: React.FC<PlpCardImageProps> = ({
             return 3;
           });
         }}
-        className="w-full h-full object-contain block"
+        className="w-full h-full object-contain block select-none"
+        style={{
+          WebkitUserDrag: 'none',
+          WebkitTouchCallout: 'none',
+          userSelect: 'none',
+        } as React.CSSProperties}
       />
     </div>
   );

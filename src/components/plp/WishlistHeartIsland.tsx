@@ -51,7 +51,7 @@ export const WishlistHeartIsland: React.FC<WishlistHeartIslandProps> = ({ produc
   };
 
   return (
-    <div className="absolute top-1.5 right-1.5 z-20 inline-flex items-center justify-center">
+    <div className="absolute top-1.5 right-1.5 z-20 inline-flex items-center justify-center pointer-events-none">
       {animState === 'like' && (
         <span
           key={burstKey}
@@ -74,7 +74,7 @@ export const WishlistHeartIsland: React.FC<WishlistHeartIslandProps> = ({ produc
         type="button"
         onClick={handleClick}
         aria-label={inWishlist ? 'Remove from Wishlist' : 'Add to Wishlist'}
-        className="relative z-20 w-11 h-11 min-w-[44px] min-h-[44px] rounded-full flex items-center justify-center transition-transform duration-150 active:scale-90 cursor-pointer focus:outline-none touch-manipulation"
+        className="pointer-events-auto relative z-20 w-11 h-11 min-w-[44px] min-h-[44px] rounded-full flex items-center justify-center transition-transform duration-150 active:scale-90 cursor-pointer focus:outline-none touch-manipulation"
         style={{ WebkitTapHighlightColor: 'transparent' }}
       >
         <span className="w-9 h-9 rounded-full bg-white/95 hover:bg-white shadow-[0_2px_8px_rgba(0,0,0,0.12)] flex items-center justify-center">

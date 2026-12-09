@@ -36,8 +36,9 @@ export const ProductCard: React.FC<ProductCardProps> = React.memo(({
   const { toggleWishlist, isInWishlist } = useShop();
   const [retryStep, setRetryStep] = useState<0 | 1 | 2 | 3>(0);
   const [activeSlide, setActiveSlide] = useState(0);
-  const touchStartRef = useRef<{ x: number; y: number } | null>(null);
-  const didSwipeRef = useRef(false);
+  const touchStartRef = useRef<{ x: number; y: number; scrollLeft: number } | null>(null);
+  const warmedNextSlideRef = useRef(false);
+  const scrollerRef = useRef<HTMLDivElement | null>(null);
   const scrollRafRef = useRef<number | null>(null);
 
   const productImages = Array.isArray(product.images)
@@ -105,45 +106,60 @@ export const ProductCard: React.FC<ProductCardProps> = React.memo(({
         </div>
 
         {/* Wishlist Heart Icon Button (Top-Right) */}
-        <div className="absolute top-2 right-2 z-20">
-          <LuxuryHeartButton
-            isLiked={inWishlist}
-            onToggle={handleWishlistClick}
-            size="md"
-          />
+        <div className="absolute top-2 right-2 z-20 pointer-events-none">
+          <div className="pointer-events-auto">
+            <LuxuryHeartButton
+              isLiked={inWishlist}
+              onToggle={handleWishlistClick}
+              size="md"
+            />
+          </div>
         </div>
 
         {hasMultipleImages ? (
           <div
+            ref={scrollerRef}
             className={`w-full h-full flex overflow-x-auto snap-x snap-mandatory no-scrollbar select-none ${
               archShape ? 'arch-frame-sm arch-inner' : ''
             }`}
             style={{
               scrollSnapType: 'x mandatory',
               overscrollBehaviorX: 'contain',
-              touchAction: 'pan-y pinch-zoom',
+              touchAction: 'pan-x pan-y',
               WebkitOverflowScrolling: 'touch',
             }}
-            onTouchStart={(e) => {
-              const t = e.touches[0];
-              touchStartRef.current = { x: t.clientX, y: t.clientY };
-              didSwipeRef.current = false;
-            }}
-            onTouchMove={(e) => {
-              if (!touchStartRef.current) return;
-              const t = e.touches[0];
-              if (Math.abs(t.clientX - touchStartRef.current.x) > 8) {
-                didSwipeRef.current = true;
+            onPointerDown={(e) => {
+              touchStartRef.current = {
+                x: e.clientX,
+                y: e.clientY,
+                scrollLeft: e.currentTarget.scrollLeft,
+              };
+              if (!warmedNextSlideRef.current && productImages[1] && typeof window !== 'undefined') {
+                warmedNextSlideRef.current = true;
+                const img = new window.Image();
+                img.src = clCard34(productImages[1]);
               }
             }}
             onClickCapture={(e) => {
-              if (didSwipeRef.current) {
-                e.preventDefault();
-                e.stopPropagation();
-                didSwipeRef.current = false;
+              const start = touchStartRef.current;
+              const scroller = scrollerRef.current;
+              if (start && scroller) {
+                const movedX = Math.abs(e.clientX - start.x);
+                const movedY = Math.abs(e.clientY - start.y);
+                const scrolled = Math.abs(scroller.scrollLeft - start.scrollLeft);
+                if (movedX > 8 || movedY > 8 || scrolled > 2) {
+                  e.preventDefault();
+                  e.stopPropagation();
+                }
               }
+              touchStartRef.current = null;
             }}
             onScroll={(e) => {
+              if (!warmedNextSlideRef.current && productImages[1] && typeof window !== 'undefined') {
+                warmedNextSlideRef.current = true;
+                const img = new window.Image();
+                img.src = clCard34(productImages[1]);
+              }
               const el = e.currentTarget;
               if (scrollRafRef.current !== null) return;
               scrollRafRef.current = window.requestAnimationFrame(() => {
@@ -159,20 +175,28 @@ export const ProductCard: React.FC<ProductCardProps> = React.memo(({
             {productImages.map((imgRaw, imgIdx) => (
               <div
                 key={`${product.id}-slide-${imgIdx}`}
-                className="w-full h-full shrink-0 snap-start snap-always relative"
+                className="w-full min-w-full flex-none h-full shrink-0 snap-start snap-always relative"
+                style={{ flex: '0 0 100%', width: '100%', minWidth: '100%', scrollSnapAlign: 'start' }}
               >
                 <ProductLink
                   href={`/shop/${product.slug}`}
                   eagerPrefetch={index < 6}
+                  draggable={false}
                   className="block w-full h-full relative"
                 >
                   <img
                     src={clCard34(imgRaw)}
                     alt={`${product.name} - View ${imgIdx + 1}`}
+                    draggable={false}
                     loading={imgIdx === 0 && isEager ? 'eager' : 'lazy'}
                     decoding={imgIdx === 0 && isEager ? 'sync' : 'async'}
                     fetchPriority={imgIdx === 0 && isEager ? 'high' : 'auto'}
-                    className="w-full h-full object-cover block rounded-t-2xl"
+                    className="w-full h-full object-cover block rounded-t-2xl select-none"
+                    style={{
+                      WebkitUserDrag: 'none',
+                      WebkitTouchCallout: 'none',
+                      userSelect: 'none',
+                    } as React.CSSProperties}
                   />
                 </ProductLink>
               </div>
